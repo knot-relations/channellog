@@ -1,12 +1,12 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 
-// CRON_SECRET から用途ごとの鍵を作る・DB に入れる値を暗号化する（docs/product-spec.md §6）。
-// お客さんが入れる秘密は CRON_SECRET の 1 つだけ。ほかの鍵はここから HKDF で作る。
+// 鍵の元から用途ごとの鍵を作る・DB に入れる値を暗号化する（docs/product-spec.md §6）。
+// 鍵の元はアプリが作って DB に置く（環境変数 CRON_SECRET があればそちら・src/lib/keys.ts）。ほかの鍵はここから HKDF で作る。
 // テストから読むので server-only にせず、秘密は引数で受け取る。
 
 export const MIN_SECRET_LENGTH = 32;
 
-export type KeyPurpose = 'session' | 'settings' | 'setup';
+export type KeyPurpose = 'session' | 'settings' | 'internal';
 
 export function deriveKey(secret: string, purpose: KeyPurpose): Buffer {
   return Buffer.from(hkdfSync('sha256', secret, 'chat-archive', `chat-archive/${purpose}/v1`, 32));

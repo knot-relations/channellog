@@ -1,47 +1,26 @@
 import 'server-only';
-import { cookies } from 'next/headers';
 import { sql } from './db';
-import { env } from './env';
-import { decodeSession, encodeSession } from './sessionToken';
-import { FAILURE_WINDOW_MINUTES, MAX_FAILURES, passphraseMatches } from './setupAuth';
 
-// 設定の案内画面を開けるのは、合言葉（CRON_SECRET）を入れた人だけ（docs/product-spec.md §5-2）。
-// 合言葉が合ったら、1 時間だけ使える署名付きの Cookie を渡す。
+// 設定の案内画面を開けておく期間（docs/product-spec.md §5-2）。
+//
+// お客さんに合言葉を入れてもらうのをやめたので、Slack をつなぐまでは URL を知っている人なら誰でも設定できる。
+// ずっと開けっぱなしにしないよう、デプロイごとに「最初に開いてから 24 時間」だけ開ける。
+// 過ぎたら、Vercel で Redeploy すると、新しいデプロイの分としてまた 24 時間開く
+// （Redeploy できるのはプロジェクトの持ち主だけ）。設定が終わったら、期間に関係なく閉じる（呼ぶ側で確かめる）。
 
-export const SETUP_COOKIE = 'sa_setup';
-const SETUP_SECONDS = 60 * 60;
+export const SETUP_WINDOW_HOURS = 24;
 
-export async function isSetupUnlocked(): Promise<boolean> {
-  const token = (await cookies()).get(SETUP_COOKIE)?.value;
-  const p = decodeSession(token, env.setupSecret);
-  return p?.uid === 'setup';
+function deploymentId(): string {
+  return process.env.VERCEL_DEPLOYMENT_ID || 'local';
 }
 
-export type UnlockResult = 'ok' | 'wrong' | 'locked';
-
-export async function unlockSetup(passphrase: string): Promise<UnlockResult> {
+export async function isSetupOpen(): Promise<boolean> {
   const s = sql();
-  await s`delete from setup_failures where at < now() - interval '1 day'`;
-  const [{ n }] = await s<{ n: number }[]>`
-    select count(*)::int as n from setup_failures
-    where at > now() - make_interval(mins => ${FAILURE_WINDOW_MINUTES})
+  const id = deploymentId();
+  await s`insert into setup_window (deployment_id) values (${id}) on conflict (deployment_id) do nothing`;
+  const [row] = await s<{ open: boolean }[]>`
+    select opened_at > now() - make_interval(hours => ${SETUP_WINDOW_HOURS}) as open
+    from setup_window where deployment_id = ${id}
   `;
-  if (n >= MAX_FAILURES) return 'locked';
-  if (!passphraseMatches(passphrase, env.cronSecret)) {
-    await s`insert into setup_failures default values`;
-    return 'wrong';
-  }
-  const exp = Math.floor(Date.now() / 1000) + SETUP_SECONDS;
-  (await cookies()).set(SETUP_COOKIE, encodeSession({ uid: 'setup', exp }, env.setupSecret), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: SETUP_SECONDS,
-  });
-  return 'ok';
-}
-
-export async function lockSetup() {
-  (await cookies()).delete(SETUP_COOKIE);
+  return row?.open ?? false;
 }

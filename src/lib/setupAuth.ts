@@ -1,18 +1,5 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
-
-// 設定の案内画面の合言葉と、入力の形の確かめ（docs/product-spec.md §5-2）。
-// テストから読むので server-only にせず、秘密は引数で受け取る。
-
-// 長さが違っても時間が変わらないように、両方をハッシュにしてから比べる
-export function passphraseMatches(given: string, secret: string): boolean {
-  const a = createHash('sha256').update(given).digest();
-  const b = createHash('sha256').update(secret).digest();
-  return timingSafeEqual(a, b) && given.length > 0;
-}
-
-// 合言葉の打ち間違いは、15 分に MAX_FAILURES 回まで（全体で数える）
-export const FAILURE_WINDOW_MINUTES = 15;
-export const MAX_FAILURES = 10;
+// 設定の案内画面で入れる値の形の確かめ（docs/product-spec.md §5）。
+// テストから読むので server-only にしない。
 
 // Slack の設定用トークン（App Configuration Token）。xoxe.xoxp- で始まる
 export function looksLikeConfigToken(v: string): boolean {

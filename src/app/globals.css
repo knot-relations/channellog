@@ -283,6 +283,7 @@ details > summary.chan-heading { cursor: pointer; }
 .setup-form input[type="password"], .setup-form input:not([type]) { font: inherit; padding: 8px 10px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: var(--bg); color: inherit; }
 .setup-steps { padding-left: 20px; line-height: 1.7; }
 .setup-note { font-size: 13px; }
+.setup-warning { border: 1px solid var(--danger); border-radius: var(--radius); padding: 4px 12px; margin-bottom: 16px; font-size: 14px; }
 .setup-manual { margin-top: 20px; }
 .setup-manual summary { cursor: pointer; color: var(--muted); }
 .setup-manifest { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }

@@ -2,7 +2,7 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
-import { env } from './env';
+import { keys } from './keys';
 import { sql } from './db';
 import { decodeSession, encodeSession, SESSION_DAYS } from './sessionToken';
 
@@ -16,7 +16,7 @@ export type Viewer = {
 
 export async function setSession(userId: string) {
   const exp = Math.floor(Date.now() / 1000) + SESSION_DAYS * 24 * 60 * 60;
-  (await cookies()).set(SESSION_COOKIE, encodeSession({ uid: userId, exp }, env.sessionSecret), {
+  (await cookies()).set(SESSION_COOKIE, encodeSession({ uid: userId, exp }, (await keys()).session), {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
@@ -32,7 +32,7 @@ export async function clearSession() {
 // リクエストのたびに DB で確かめ直す（無効化された人をその場で止める・§6）
 export const getViewer = cache(async (): Promise<Viewer | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const session = decodeSession(token, env.sessionSecret);
+  const session = decodeSession(token, (await keys()).session);
   if (!session) return null;
   const rows = await sql()<{ user_id: string; name: string; is_admin: boolean }[]>`
     select user_id,

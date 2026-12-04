@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { scheduleContinue } from '@/lib/cron';
 import { env } from '@/lib/env';
-import { isSetupUnlocked, lockSetup } from '@/lib/setup';
+import { isSetupOpen } from '@/lib/setup';
 import { getSettings, setSettings, setupStateOf } from '@/lib/settings';
 import { installRedirectUrl } from '@/lib/slack/manifest';
 
@@ -28,7 +28,7 @@ type OAuthV2Access = {
 export async function GET(req: Request) {
   const settings = await getSettings({ fresh: true });
   if (setupStateOf(settings) !== 'app_created') return new Response('not found', { status: 404 });
-  if (!(await isSetupUnlocked())) return fail('expired');
+  if (!(await isSetupOpen())) return fail('closed');
 
   const url = new URL(req.url);
   const jar = await cookies();
@@ -69,7 +69,6 @@ export async function GET(req: Request) {
     alert_webhook_url: data.incoming_webhook?.url,
     setup_completed_at: new Date().toISOString(),
   });
-  await lockSetup();
 
   // 初回の取り込みを始めておく（時間内に終わらなければ、自分で続きを呼ぶ・src/lib/cron.ts）
   scheduleContinue(1, 'initial');

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { randomBytes } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { env } from '@/lib/env';
-import { isSetupUnlocked } from '@/lib/setup';
+import { isSetupOpen } from '@/lib/setup';
 import { getSettings, setupStateOf } from '@/lib/settings';
 import { BOT_SCOPES, installRedirectUrl } from '@/lib/slack/manifest';
 
@@ -11,7 +11,7 @@ import { BOT_SCOPES, installRedirectUrl } from '@/lib/slack/manifest';
 export async function GET() {
   const settings = await getSettings({ fresh: true });
   if (setupStateOf(settings) !== 'app_created') return new Response('not found', { status: 404 });
-  if (!(await isSetupUnlocked())) return NextResponse.redirect(`${env.appUrl}/setup?error=expired`, 302);
+  if (!(await isSetupOpen())) return NextResponse.redirect(`${env.appUrl}/setup`, 302);
 
   const state = randomBytes(24).toString('base64url');
   (await cookies()).set('sa_install_state', state, {

@@ -8,7 +8,7 @@ import { scheduleContinue } from '@/lib/cron';
 import { channelStatuses, runSync } from '@/lib/ingest/jobs';
 import { limitsLifted, setLimitsLifted } from '@/lib/capacity';
 import { limitsFor } from '@/lib/capacityRules';
-import { dbProviderOf, DB_LABEL, FREE_DB_BYTES } from '@/lib/dbProvider';
+import { APP_DB_REGION, dbProviderOf, dbRegionOf, DB_LABEL, FREE_DB_BYTES, regionLabel } from '@/lib/dbProvider';
 import { env } from '@/lib/env';
 
 // 管理画面（docs/spec.md §8）。Slack の管理者・オーナーだけ。
@@ -88,6 +88,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const limits = limitsFor(lifted);
   const provider = dbProviderOf(env.databaseUrl);
   const dbFree = FREE_DB_BYTES[provider];
+  const dbRegion = dbRegionOf(env.databaseUrl);
   const incomplete = channels.filter((c) => !c.hidden_at && !c.deleted_at && c.bot_is_member && !c.initial_done).length;
  
 
@@ -127,6 +128,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <th>DB（{DB_LABEL[provider]}）</th>
                 <td>{bytesLabel(Number(usage.db))}{dbFree !== null && <> ／ 無料プランの上限 {bytesLabel(dbFree)}</>}</td>
               </tr>
+              {dbRegion && (
+                <tr><th>DB の地域</th><td>{regionLabel(dbRegion)}</td></tr>
+              )}
               <tr>
                 <th>ファイル（保存済み）</th>
                 <td>{bytesLabel(storedBytes)}{limits.totalBytes !== null && <> ／ 上限 {bytesLabel(limits.totalBytes)}</>}</td>
@@ -137,6 +141,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <tr><th>未処理のイベント</th><td>{inbox.pending} 件</td></tr>
             </tbody>
           </table>
+          {dbRegion && dbRegion !== APP_DB_REGION && (
+            <p className="notice" role="status">
+              DB が{regionLabel(dbRegion)}にあります。アプリはシンガポールで動くため、画面の表示が遅くなります。
+              移すには、Singapore に新しい DB を作って中身を移す必要があります（取り込み直しになることがあります）。
+            </p>
+          )}
           <h3>ファイルの上限</h3>
           {lifted ? (
             <>

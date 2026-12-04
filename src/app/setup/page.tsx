@@ -1,18 +1,16 @@
 import { notFound } from 'next/navigation';
-import { cronSecretProblem, env } from '@/lib/env';
-import { isSetupUnlocked } from '@/lib/setup';
+import { env } from '@/lib/env';
+import { isSetupOpen, SETUP_WINDOW_HOURS } from '@/lib/setup';
 import { getSettings, setupStateOf, type SetupState } from '@/lib/settings';
 import { buildManifest } from '@/lib/slack/manifest';
-import { createAppAction, manualAppAction, unlockAction } from './actions';
+import { dbProviderOf, DB_LABEL, farDbRegion, regionLabel } from '@/lib/dbProvider';
+import { createAppAction, manualAppAction } from './actions';
 
 // 設定の案内画面（docs/product-spec.md §5）。設定が終わったら 404。
 
 export const dynamic = 'force-dynamic';
 
 const ERRORS: Record<string, string> = {
-  wrong: '合言葉が違います。',
-  locked: '合言葉の入力に何度も失敗しました。15 分ほど待ってからやり直してください。',
-  expired: '時間が切れました。もう一度合言葉を入れてください。',
   config_token_format: '設定用トークンの形が違います。「xoxe.xoxp-」で始まる方（Access Token）を貼ってください。',
   slack_unreachable: 'Slack につながりませんでした。少し待ってからやり直してください。',
   manual_format: '入れた値の形が違います。Slack の Basic Information の画面から、そのままコピーしてください。',
@@ -35,20 +33,6 @@ type Search = { error?: string; code?: string; manual?: string };
 export default async function SetupPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
 
-  const secretProblem = cronSecretProblem();
-  if (secretProblem) {
-    return (
-      <Card title="はじめに：合言葉を入れてください">
-        <p className="login-error" role="alert">{secretProblem}。</p>
-        <p>
-          Vercel のプロジェクトの Settings → Environment Variables で、<code>CRON_SECRET</code> に
-          32 文字以上のランダムな文字列を入れて、もう一度デプロイ（Redeploy）してください。
-          この値が設定の案内画面の合言葉になります。
-        </p>
-      </Card>
-    );
-  }
-
   let state: SetupState;
   try {
     state = setupStateOf(await getSettings({ fresh: true }));
@@ -59,7 +43,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
         <p className="login-error" role="alert">データベースにつながらないか、中の設定を読めませんでした。</p>
         <p>
           Vercel のプロジェクトに Neon か Supabase がつながっているか（Storage）を確かめてください。
-          途中で <code>CRON_SECRET</code> を変えた場合は、元の値に戻してください。
+          環境変数に <code>CRON_SECRET</code> を入れている場合は、途中で値を変えていないか確かめてください（変えたなら元の値に戻してください）。
         </p>
       </Card>
     );
@@ -71,25 +55,26 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
     : ERRORS[sp.error] ?? 'うまくいきませんでした。') : null;
   const errorView = error && <p className="login-error" role="alert">{error}</p>;
 
-  if (!(await isSetupUnlocked())) {
+  if (!(await isSetupOpen())) {
     return (
-      <Card title="設定をはじめます">
-        <p>デプロイのときに入れた合言葉（<code>CRON_SECRET</code> の値）を入れてください。</p>
-        {errorView}
-        <form action={unlockAction} className="setup-form">
-          <label>
-            合言葉
-            <input type="password" name="passphrase" required autoComplete="current-password" />
-          </label>
-          <button className="button button-primary" type="submit">次へ</button>
-        </form>
+      <Card title="設定の期間が過ぎました">
+        <p>
+          安全のため、設定の画面はデプロイしてから {SETUP_WINDOW_HOURS} 時間だけ開いています。
+        </p>
+        <p>
+          Vercel のプロジェクトの <strong>Deployments</strong> で、いちばん上のデプロイの「…」から <strong>Redeploy</strong> を押してください。
+          終わったらこの画面を開き直すと、また {SETUP_WINDOW_HOURS} 時間開きます（ここまでの設定は残っています）。
+        </p>
       </Card>
     );
   }
 
+  const regionWarning = <DbRegionWarning />;
+
   if (state === 'app_created') {
     return (
       <Card title="2/2 Slack にインストール">
+        {regionWarning}
         <p>Slack アプリができました。次に、ワークスペースにインストールします。</p>
         <p>
           Slack の承認画面で、<strong>見張りの通知を送るチャンネル</strong>を 1 つ選んでください
@@ -104,6 +89,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   const manifest = JSON.stringify(buildManifest(env.appUrl), null, 2);
   return (
     <Card title="1/2 Slack アプリを作る">
+      {regionWarning}
       <p>このアーカイブ専用の Slack アプリを、ワークスペースに自動で作ります。</p>
       <ol className="setup-steps">
         <li>
@@ -141,6 +127,25 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
         </form>
       </details>
     </Card>
+  );
+}
+
+// DB がシンガポール以外に作られていたら、取り込みを始める前に知らせる（作り直すなら今がいちばん楽）
+function DbRegionWarning() {
+  const region = farDbRegion(env.databaseUrl);
+  if (!region) return null;
+  const label = DB_LABEL[dbProviderOf(env.databaseUrl)];
+  return (
+    <div className="setup-warning" role="alert">
+      <p>
+        <strong>DB（{label}）が{regionLabel(region)}に作られています。</strong>
+        このアプリはシンガポールで動くため、このままだと画面の表示が遅くなります（使うことはできます）。
+      </p>
+      <p>
+        作り直すなら、Slack をつなぐ前の今がいちばん簡単です。Vercel のプロジェクトの Storage で今の DB を外して消し、
+        {label} を地域 <strong>Singapore</strong> で作り直してこのプロジェクトにつなぎ、Redeploy してから、この画面を開き直してください。
+      </p>
+    </div>
   );
 }
 

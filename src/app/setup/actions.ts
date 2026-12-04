@@ -2,13 +2,13 @@
 
 import { redirect } from 'next/navigation';
 import { env } from '@/lib/env';
-import { isSetupUnlocked, unlockSetup } from '@/lib/setup';
+import { isSetupOpen } from '@/lib/setup';
 import { looksLikeConfigToken, parseManualApp } from '@/lib/setupAuth';
 import { setSettings, setupState } from '@/lib/settings';
 import { buildManifest } from '@/lib/slack/manifest';
 
 // 設定の案内画面の操作（docs/product-spec.md §5）。
-// Server Action は画面を通さずにも呼べるので、どれも最初に「合言葉を入れた人か」「設定の途中か」を確かめ直す。
+// Server Action は画面を通さずにも呼べるので、どれも最初に「設定の途中か」「開けておく期間の中か」を確かめ直す。
 
 const str = (f: FormData, k: string) => {
   const v = f.get(k);
@@ -17,13 +17,7 @@ const str = (f: FormData, k: string) => {
 
 async function guard() {
   if ((await setupState({ fresh: true })) === 'installed') redirect('/login');
-  if (!(await isSetupUnlocked())) redirect('/setup?error=expired');
-}
-
-export async function unlockAction(form: FormData) {
-  if ((await setupState({ fresh: true })) === 'installed') redirect('/login');
-  const r = await unlockSetup(str(form, 'passphrase'));
-  redirect(r === 'ok' ? '/setup' : `/setup?error=${r}`);
+  if (!(await isSetupOpen())) redirect('/setup');
 }
 
 // 設定用トークンで Slack アプリを作る。トークンは使ったら捨てる（保存しない）

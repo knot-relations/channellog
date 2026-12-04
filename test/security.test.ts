@@ -246,23 +246,33 @@ describe('DB に入れる設定の暗号化（product-spec §6）', async () => 
   it('用途ごとに別の鍵になる', () => {
     const a = deriveKey(secret, 'session').toString('hex');
     const b = deriveKey(secret, 'settings').toString('hex');
-    const c = deriveKey(secret, 'setup').toString('hex');
+    const c = deriveKey(secret, 'internal').toString('hex');
     expect(new Set([a, b, c]).size).toBe(3);
     expect(a).not.toContain(Buffer.from(secret).toString('hex'));
   });
 });
 
 describe('設定の案内画面（product-spec §5）', async () => {
-  const { passphraseMatches, looksLikeConfigToken, parseManualApp } = await import('../src/lib/setupAuth');
+  const { looksLikeConfigToken, parseManualApp } = await import('../src/lib/setupAuth');
   const { unsignedChallenge } = await import('../src/lib/slack/urlVerification');
   const { buildManifest, BOT_SCOPES, USER_SCOPES } = await import('../src/lib/slack/manifest');
 
-  it('合言葉は完全に一致したときだけ通す', () => {
-    const s = 'p'.repeat(40);
-    expect(passphraseMatches(s, s)).toBe(true);
-    expect(passphraseMatches(s + 'x', s)).toBe(false);
-    expect(passphraseMatches(s.slice(1), s)).toBe(false);
-    expect(passphraseMatches('', s)).toBe(false);
+  it('鍵の元はお客さんに入れてもらわず、アプリが作る。設定の画面は期間を区切って開ける', () => {
+    const keysSrc = readFileSync(join(__dirname, '../src/lib/keys.ts'), 'utf8');
+    expect(keysSrc).toMatch(/randomBytes\(32\)/);
+    expect(keysSrc).toMatch(/on conflict \(id\) do nothing/); // 同時に作っても 1 つだけ残る
+    const setupSrc = readFileSync(join(__dirname, '../src/lib/setup.ts'), 'utf8');
+    expect(setupSrc).toMatch(/SETUP_WINDOW_HOURS = 24/);
+    // 設定の操作はどれも、期間の中かを確かめ直す
+    for (const f of ['../src/app/setup/actions.ts', '../src/app/api/setup/install/route.ts', '../src/app/api/setup/callback/route.ts']) {
+      expect(readFileSync(join(__dirname, f), 'utf8'), f).toMatch(/isSetupOpen\(\)/);
+    }
+  });
+  it('定期実行は誰でも呼べるが間を空けずには動かない。続きはアプリの合図が要る', () => {
+    const src = readFileSync(join(__dirname, '../src/lib/cron.ts'), 'utf8');
+    expect(src).toMatch(/daily: 20, weekly: 24 \* 6/);
+    expect(src).toMatch(/where cron_runs\.started_at < now\(\) - make_interval/);
+    expect(src).toMatch(/if \(!\(await caller\(req\)\)\) return new Response\('unauthorized', \{ status: 401 \}\)/);
   });
   it('設定用トークンと手で入れる値の形を確かめる', () => {
     expect(looksLikeConfigToken('xoxe.xoxp-1-Mi0yLTEyMzQ1Njc4OTAx')).toBe(true);
@@ -300,7 +310,7 @@ describe('設定の案内画面（product-spec §5）', async () => {
     expect(m.settings.event_subscriptions.request_url).toBe('https://example.vercel.app/api/slack/events');
     expect(JSON.stringify(m)).not.toMatch(/distribution|is_public/i);
   });
-  it('設定の操作は、どれも合言葉と設定の途中かを確かめ直す', () => {
+  it('設定の操作は、どれも期間の中か・設定の途中かを確かめ直す', () => {
     const actions = read(join(__dirname, '../src/app/setup/actions.ts'));
     for (const fn of ['createAppAction', 'manualAppAction']) {
       const body = actions.slice(actions.indexOf(`export async function ${fn}`));
@@ -309,7 +319,7 @@ describe('設定の案内画面（product-spec §5）', async () => {
     for (const r of ['install', 'callback']) {
       const route = read(join(__dirname, `../src/app/api/setup/${r}/route.ts`));
       expect(route, r).toContain("!== 'app_created'");
-      expect(route, r).toContain('isSetupUnlocked()');
+      expect(route, r).toContain('isSetupOpen()');
     }
     // 設定が終わったら閉じる
     expect(read(join(__dirname, '../src/app/setup/page.tsx'))).toMatch(/state === 'installed'\) notFound\(\)/);

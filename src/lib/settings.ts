@@ -1,6 +1,6 @@
 import 'server-only';
 import { sql } from './db';
-import { env } from './env';
+import { keys } from './keys';
 import { decryptValue, encryptValue } from './secrets';
 
 // 設定の案内画面で入る値（docs/product-spec.md §6）。DB の settings に暗号化して置く。
@@ -27,12 +27,12 @@ let cached: { at: number; value: Settings } | null = null;
 export async function getSettings(opts: { fresh?: boolean } = {}): Promise<Settings> {
   if (!opts.fresh && cached && Date.now() - cached.at < TTL_MS) return cached.value;
   const rows = await sql()<{ key: string; value: string }[]>`select key, value from settings`;
-  const key = env.settingsKey;
+  const key = (await keys()).settings;
   const value: Settings = {};
   for (const r of rows) {
     const v = decryptValue(key, r.key, r.value);
     if (v === null) {
-      throw new Error('DB の設定を読めません（CRON_SECRET が変わった可能性があります・docs/product-spec.md §6）');
+      throw new Error('DB の設定を読めません（鍵の元が変わった可能性があります・docs/product-spec.md §6）');
     }
     value[r.key as SettingKey] = v;
   }
@@ -41,7 +41,7 @@ export async function getSettings(opts: { fresh?: boolean } = {}): Promise<Setti
 }
 
 export async function setSettings(values: Settings): Promise<void> {
-  const key = env.settingsKey;
+  const key = (await keys()).settings;
   const s = sql();
   await s.begin(async (tx) => {
     for (const [k, v] of Object.entries(values)) {
