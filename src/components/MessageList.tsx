@@ -1,0 +1,128 @@
+'use client';
+
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { MessagePage, ViewMessage } from '@/lib/viewTypes';
+import { dayKey, dayLabel } from './format';
+import { isCompact, MessageView } from './Message';
+
+// メッセージ一覧。スクロールに合わせて前後を読み込む（docs/spec.md §8）。
+// JavaScript が動かなくても、最初の 50 件と「さらに前へ」のリンクは読める。
+
+export function MessageList({
+  channelId, initial, highlightTs,
+}: {
+  channelId: string;
+  initial: MessagePage;
+  highlightTs?: string;
+}) {
+  const [messages, setMessages] = useState<ViewMessage[]>(initial.messages);
+  const [hasBefore, setHasBefore] = useState(initial.hasBefore);
+  const [hasAfter, setHasAfter] = useState(initial.hasAfter);
+  const [loading, setLoading] = useState<'before' | 'after' | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const topSentinel = useRef<HTMLDivElement>(null);
+  const bottomSentinel = useRef<HTMLDivElement>(null);
+  const keepFromBottom = useRef<number | null>(null);
+
+  // 最初の位置：リンクで開いたらそのメッセージ、そうでなければいちばん下
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const target = highlightTs ? document.getElementById(`m-${highlightTs}`) : null;
+    if (target) target.scrollIntoView({ block: 'center' });
+    else if (!initial.hasAfter) el.scrollTop = el.scrollHeight;
+    // 最初の 1 回だけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 上に足したときは、見ていた位置を保つ
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && keepFromBottom.current !== null) {
+      el.scrollTop = el.scrollHeight - keepFromBottom.current;
+      keepFromBottom.current = null;
+    }
+  }, [messages]);
+
+  const load = useCallback(async (dir: 'before' | 'after') => {
+    if (loading) return;
+    const edge = dir === 'before' ? messages[0]?.ts : messages[messages.length - 1]?.ts;
+    if (!edge) return;
+    setLoading(dir);
+    try {
+      const res = await fetch(`/api/channels/${channelId}/messages?${dir}=${edge}`);
+      if (!res.ok) return;
+      const page = (await res.json()) as MessagePage;
+      if (dir === 'before') {
+        const el = scroller.current;
+        if (el) keepFromBottom.current = el.scrollHeight - el.scrollTop;
+        setMessages((cur) => [...page.messages, ...cur]);
+        setHasBefore(page.hasBefore);
+      } else {
+        setMessages((cur) => [...cur, ...page.messages]);
+        setHasAfter(page.hasAfter);
+      }
+    } finally {
+      setLoading(null);
+    }
+  }, [channelId, loading, messages]);
+
+  useEffect(() => {
+    const root = scroller.current;
+    if (!root) return;
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        if (e.target === topSentinel.current && hasBefore) load('before');
+        if (e.target === bottomSentinel.current && hasAfter) load('after');
+      }
+    }, { root, rootMargin: '400px 0px' });
+    if (topSentinel.current) io.observe(topSentinel.current);
+    if (bottomSentinel.current) io.observe(bottomSentinel.current);
+    return () => io.disconnect();
+  }, [hasBefore, hasAfter, load]);
+
+  return (
+    <div className="msglist" ref={scroller}>
+      <div ref={topSentinel} />
+      {hasBefore ? (
+        <div className="msglist-edge">
+          {loading === 'before' ? '読み込み中…' : (
+            <a href={`/c/${channelId}?before=${messages[0]?.ts ?? ''}`}>さらに前を読む</a>
+          )}
+        </div>
+      ) : (
+        <div className="msglist-edge msglist-start">これより前のメッセージはありません</div>
+      )}
+
+      {messages.length === 0 && <p className="empty">まだメッセージがありません。</p>}
+
+      {messages.map((m, i) => {
+        const prev = messages[i - 1];
+        const newDay = !prev || dayKey(prev.postedAt) !== dayKey(m.postedAt);
+        return (
+          <div key={m.ts}>
+            {newDay && (
+              <div className="day-divider"><span>{dayLabel(m.postedAt)}</span></div>
+            )}
+            <MessageView
+              m={m}
+              channelId={channelId}
+              compact={!newDay && isCompact(prev, m)}
+              highlight={m.ts === highlightTs}
+            />
+          </div>
+        );
+      })}
+
+      {hasAfter && (
+        <div className="msglist-edge">
+          {loading === 'after' ? '読み込み中…' : (
+            <a href={`/c/${channelId}?after=${messages[messages.length - 1]?.ts ?? ''}`}>さらに後を読む</a>
+          )}
+        </div>
+      )}
+      <div ref={bottomSentinel} />
+    </div>
+  );
+}

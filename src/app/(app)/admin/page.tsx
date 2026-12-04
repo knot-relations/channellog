@@ -1,0 +1,210 @@
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { bytesLabel, dateTimeLabel } from '@/components/format';
+import { findProblems } from '@/lib/alerts';
+import { requireViewer } from '@/lib/auth';
+import { sql } from '@/lib/db';
+import { scheduleContinue } from '@/lib/cron';
+import { channelStatuses, runSync } from '@/lib/ingest/jobs';
+import { limitsLifted, setLimitsLifted } from '@/lib/capacity';
+import { limitsFor } from '@/lib/capacityRules';
+import { dbProviderOf, DB_LABEL, FREE_DB_BYTES } from '@/lib/dbProvider';
+import { env } from '@/lib/env';
+
+// 管理画面（docs/spec.md §8）。Slack の管理者・オーナーだけ。
+// 取り込みの状況・初回の取り込みの「続きを進める」・容量。
+// ここにはメッセージの中身を出さない（管理者にも閲覧の特権は無い・§6）。
+
+export const maxDuration = 300;
+
+async function runNow() {
+  'use server';
+  const viewer = await requireViewer();
+  if (!viewer.isAdmin) redirect('/');
+  const s = await runSync('initial', 240);
+  if (!s.finished) scheduleContinue(1, 'initial');
+  const msg = s.finished
+    ? '取り込みは追いついています。'
+    : `進めました（チャンネル ${s.channelsDone} 件完了・${s.channelsIncomplete} 件続きあり、ファイル ${s.files} 件）。続きがあります。`;
+  redirect(`/admin?ran=${encodeURIComponent(msg)}`);
+}
+
+// 容量の上限を外す・戻す（docs/product-spec.md §7-1）
+async function setLimits(lift: boolean) {
+  'use server';
+  const viewer = await requireViewer();
+  if (!viewer.isAdmin) redirect('/');
+  const n = await setLimitsLifted(lift);
+  if (lift && n > 0) scheduleContinue(1, 'initial');
+  const msg = lift
+    ? `ファイルの上限を外しました。${n > 0 ? `保存していなかったファイル ${n} 件を取り直します。` : ''}`
+    : 'ファイルの上限を戻しました（Vercel の無料プランでも止まらない設定です）。';
+  redirect(`/admin?ran=${encodeURIComponent(msg)}`);
+}
+
+// チャンネルの非表示（docs/spec.md §8）。全員から見えなくなり、取り込みも止まる。
+// 保存済みのデータは消さない。戻すと、Slack で見えている範囲を取り込み直して、止めていた間を埋める。
+async function setHidden(channelId: string, hide: boolean) {
+  'use server';
+  const viewer = await requireViewer();
+  if (!viewer.isAdmin) redirect('/');
+  const s = sql();
+  const [c] = await s<{ name: string }[]>`select name from channels where channel_id = ${channelId}`;
+  if (!c) redirect('/admin');
+  if (hide) {
+    await s`
+      update channels set hidden_at = now(), hidden_by = ${viewer.userId}
+      where channel_id = ${channelId} and hidden_at is null
+    `;
+  } else {
+    await s.begin(async (tx) => {
+      await tx`update channels set hidden_at = null, hidden_by = null where channel_id = ${channelId}`;
+      // 初回の取り込みからやり直す（止めていた間の分を埋めるため）
+      await tx`delete from sync_state where channel_id = ${channelId} and kind = 'initial'`;
+    });
+  }
+  revalidatePath('/', 'layout');
+  const msg = hide
+    ? `#${c.name} を非表示にしました。取り込みも止まります（保存済みのデータは残っています）。`
+    : `#${c.name} を表示に戻しました。次の取り込みで、止めていた間の分を取り込み直します。`;
+  redirect(`/admin?ran=${encodeURIComponent(msg)}`);
+}
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ ran?: string }> }) {
+  const viewer = await requireViewer();
+  if (!viewer.isAdmin) redirect('/');
+  const { ran } = await searchParams;
+  const s = sql();
+  // 問い合わせは 1 つずつ順に待つ。Promise.all でまとめて投げると、この画面だけ
+  // 応答が返らずに 5 分で打ち切られていた（2026-11-20。順にすると全部で 0.1 秒で終わる）
+  const channels = await channelStatuses();
+  const problems = await findProblems();
+  const [usage] = await s<{ db: number }[]>`select pg_database_size(current_database())::bigint as db`;
+  const files = await s<{ status: string; n: number; bytes: number | null }[]>`
+      select status, count(*)::int as n, sum(size)::bigint as bytes from files group by status order by status`;
+  const [inbox] = await s<{ pending: number }[]>`select count(*)::int as pending from event_inbox where processed_at is null`;
+  const storedBytes = Number(files.find((f) => f.status === 'stored')?.bytes ?? 0);
+  const lifted = await limitsLifted();
+  const limits = limitsFor(lifted);
+  const provider = dbProviderOf(env.databaseUrl);
+  const dbFree = FREE_DB_BYTES[provider];
+  const incomplete = channels.filter((c) => !c.hidden_at && !c.deleted_at && c.bot_is_member && !c.initial_done).length;
+ 
+
+  return (
+    <div className="admin">
+      <header className="channel-head">
+        <div className="channel-title"><h1>管理</h1></div>
+      </header>
+      <div className="admin-body">
+        {ran && <p className="notice" role="status">{ran}</p>}
+
+        <section>
+          <h2>見張り</h2>
+          {problems.length === 0
+            ? <p>問題はありません。</p>
+            : <ul className="problems">{problems.map((p) => <li key={p.key}>{p.message}</li>)}</ul>}
+        </section>
+
+        {incomplete > 0 && (
+          <section>
+            <h2>初回の取り込み</h2>
+            <p>
+              初回の取り込みが終わっていないチャンネルが {incomplete} 件あります。ふだんは自動で進みます。
+              止まっているように見えるときは、ここから今すぐ進められます（1 回で最大 4 分ほど。終わらなければ自動で続きが呼ばれます）。
+            </p>
+            <form action={runNow}>
+              <button type="submit" className="button button-primary">続きを進める</button>
+            </form>
+          </section>
+        )}
+
+        <section>
+          <h2>容量</h2>
+          <table className="table">
+            <tbody>
+              <tr>
+                <th>DB（{DB_LABEL[provider]}）</th>
+                <td>{bytesLabel(Number(usage.db))}{dbFree !== null && <> ／ 無料プランの上限 {bytesLabel(dbFree)}</>}</td>
+              </tr>
+              <tr>
+                <th>ファイル（保存済み）</th>
+                <td>{bytesLabel(storedBytes)}{limits.totalBytes !== null && <> ／ 上限 {bytesLabel(limits.totalBytes)}</>}</td>
+              </tr>
+              {files.map((f) => (
+                <tr key={f.status}><th>ファイル: {f.status}</th><td>{f.n} 件</td></tr>
+              ))}
+              <tr><th>未処理のイベント</th><td>{inbox.pending} 件</td></tr>
+            </tbody>
+          </table>
+          <h3>ファイルの上限</h3>
+          {lifted ? (
+            <>
+              <p>
+                上限を外しています。全体の上限なしで保存します。
+                保存した量と、画面でファイルを開いたときの転送量は Vercel の利用料になります。
+                Vercel を無料プラン（Hobby）に戻したときは、必ず上限を戻してください（無料プランは 1GB を超えると 30 日間ファイルが使えなくなります）。
+              </p>
+              <form action={setLimits.bind(null, false)}>
+                <button type="submit" className="button">上限を戻す</button>
+              </form>
+            </>
+          ) : (
+            <>
+              <p>
+                Vercel の無料プラン（Hobby）でも止まらないように、ファイルの合計を {bytesLabel(limits.totalBytes ?? 0)} までにしています（1 ファイルの大きさの上限はありません）。
+                入りきらないファイルは保存せずに飛ばします（メッセージの取り込みは続けます）。
+              </p>
+              <p>
+                Vercel が有料プラン（Pro など）なら、上限を外せます。外すと、上限のために保存していなかったファイルのうち
+                Slack でまだ見えるものを取り直します。
+              </p>
+              <form action={setLimits.bind(null, true)}>
+                <button type="submit" className="button">上限を外す（Vercel が有料プランのとき）</button>
+              </form>
+            </>
+          )}
+        </section>
+
+        <section>
+          <h2>チャンネル</h2>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr><th>チャンネル</th><th>表示</th><th>ボット</th><th>件数</th><th>初回</th><th>毎日</th><th>週1回</th><th>エラー</th></tr>
+              </thead>
+              <tbody>
+                {channels.map((c) => (
+                  <tr key={c.channel_id} className={c.hidden_at ? 'row-hidden' : undefined}>
+                    <td>{c.is_private ? '🔒' : '#'}{c.name}{c.is_archived ? '（アーカイブ済み）' : ''}{c.deleted_at ? '（削除済み）' : ''}</td>
+                    <td>
+                      <form action={setHidden.bind(null, c.channel_id, !c.hidden_at)}>
+                        <button type="submit" className="button">
+                          {c.hidden_at ? '表示に戻す' : '非表示にする'}
+                        </button>
+                      </form>
+                      {c.hidden_at && <span className="note">非表示中（{dateTimeLabel(c.hidden_at.toISOString())}〜）</span>}
+                    </td>
+                    <td>{c.bot_is_member ? '参加' : '—'}</td>
+                    <td>{c.messages}</td>
+                    <td>{c.initial_done ? dateTimeLabel(c.initial_done.toISOString()) : '未完了'}</td>
+                    <td>{c.daily_done ? dateTimeLabel(c.daily_done.toISOString()) : '—'}</td>
+                    <td>{c.weekly_done ? dateTimeLabel(c.weekly_done.toISOString()) : '—'}</td>
+                    <td className="err">{c.last_error ?? ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="note">
+            「非表示にする」と、そのチャンネルは全員のサイドバー・検索・リンクから消え、取り込みも止まります。
+            保存済みのメッセージとファイルは消えません。「表示に戻す」と元どおりになり、止めていた間の分を取り込み直します
+            （Slack で 90 日を過ぎて見えなくなった分は戻りません）。<br />
+            非公開チャンネルは、ボットを招待したものだけが取り込まれます。
+            ボットが入っていない非公開チャンネルは、ボットからは存在が見えないため、ここには出ません。
+          </p>
+        </section>
+      </div>
+    </div>
+  );
+}

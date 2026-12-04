@@ -1,0 +1,71 @@
+'use client';
+
+import { usePathname, useSearchParams } from 'next/navigation';
+import type { Viewer } from '@/lib/auth';
+import type { ViewChannel } from '@/lib/viewTypes';
+
+// 左のサイドバー（docs/spec.md §8）。見られるチャンネルだけが渡ってくる。
+
+function ChannelLink({ c, current }: { c: ViewChannel; current?: string }) {
+  return (
+    <li>
+      <a href={`/c/${c.id}`} className={`chan${c.id === current ? ' chan-current' : ''}`}
+        aria-current={c.id === current ? 'page' : undefined}>
+        <span className="chan-mark" aria-hidden>{c.isPrivate ? '🔒' : '#'}</span>
+        <span className="chan-name">{c.name}</span>
+      </a>
+    </li>
+  );
+}
+
+export function Sidebar({
+  workspaceName, channels, viewer,
+}: {
+  workspaceName: string;
+  channels: ViewChannel[];
+  viewer: Viewer;
+}) {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const current = /^\/c\/([^/?]+)/.exec(pathname)?.[1];
+  const query = pathname === '/search' ? params.get('q') ?? '' : '';
+  const active = channels.filter((c) => !c.isArchived && !c.deleted);
+  const archived = channels.filter((c) => c.isArchived && !c.deleted);
+  const deleted = channels.filter((c) => c.deleted);
+  return (
+    <nav className="sidebar-inner" aria-label="チャンネル">
+      <div className="ws">
+        <a href="/" className="ws-name">{workspaceName}</a>
+        <div className="ws-sub">アーカイブ</div>
+      </div>
+      <form action="/search" className="search-form" role="search">
+        <input type="search" name="q" defaultValue={query} key={query} placeholder="検索（in:#ch from:@人 on:2026-01-31）" aria-label="検索" />
+      </form>
+
+      <div className="chan-section">
+        <div className="chan-heading">チャンネル</div>
+        <ul>{active.map((c) => <ChannelLink key={c.id} c={c} current={current} />)}</ul>
+      </div>
+      {archived.length > 0 && (
+        <details className="chan-section" open={archived.some((c) => c.id === current)}>
+          <summary className="chan-heading">アーカイブ済み（{archived.length}）</summary>
+          <ul>{archived.map((c) => <ChannelLink key={c.id} c={c} current={current} />)}</ul>
+        </details>
+      )}
+      {deleted.length > 0 && (
+        <details className="chan-section" open={deleted.some((c) => c.id === current)}>
+          <summary className="chan-heading">Slack で削除済み（{deleted.length}）</summary>
+          <ul>{deleted.map((c) => <ChannelLink key={c.id} c={c} current={current} />)}</ul>
+        </details>
+      )}
+
+      <div className="me">
+        <span className="me-name">{viewer.name}</span>
+        {viewer.isAdmin && <a href="/admin" className="me-link">管理</a>}
+        <form action="/api/auth/logout" method="post">
+          <button type="submit" className="link-button">ログアウト</button>
+        </form>
+      </div>
+    </nav>
+  );
+}
