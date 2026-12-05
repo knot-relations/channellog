@@ -77,6 +77,12 @@ export function replaceTree(src, dest) {
 
 async function main() {
   const root = resolve(process.cwd());
+  // 開発用のリポジトリ（配布用に出さないものがある）では動かさない。誤って入れても上書きしないように
+  if (existsSync(join(root, 'release', 'versions.json'))) {
+    console.log('開発用のリポジトリなので更新しません。');
+    output({ updated: 'false' });
+    return;
+  }
   const pkg = readPackage(root);
 
   const res = await fetch(RELEASE_JSON_URL, { headers: { 'cache-control': 'no-cache' } });

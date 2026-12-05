@@ -13,8 +13,8 @@ import { limitsFor } from '@/lib/capacityRules';
 import { APP_DB_REGION, dbProviderOf, dbRegionOf, DB_LABEL, FREE_DB_BYTES, regionLabel } from '@/lib/dbProvider';
 import { env } from '@/lib/env';
 import { licenseState, memberCount, purchaseUrl, registerLicenseKey } from '@/lib/license';
-import { getSettings } from '@/lib/settings';
-import { updateState } from '@/lib/updates';
+import { getSettings, setSettings } from '@/lib/settings';
+import { updateState, workflowSetupUrl } from '@/lib/updates';
 import { APP_VERSION } from '@/lib/version';
 
 // 管理画面（docs/spec.md §8）。Slack の管理者・オーナーだけ。
@@ -94,6 +94,15 @@ async function registerKey(form: FormData) {
   if (!r.ok) redirect(`/admin?ran=${encodeURIComponent(KEY_FAILURE[r.reason])}`);
   scheduleContinue(1, 'initial');
   redirect(`/admin?ran=${encodeURIComponent('キーを入れました。取り込みを再開し、止まっていたあいだの分も取り込み直します。')}`);
+}
+
+// 自動の更新のワークフローを入れたと、管理者が知らせる（product-spec §8-1）
+async function markWorkflowAdded() {
+  'use server';
+  const viewer = await requireViewer();
+  if (!viewer.isAdmin) redirect('/');
+  await setSettings({ update_workflow: 'added' });
+  redirect(`/admin?ran=${encodeURIComponent('自動の更新を有効にしました。新しい版が出ると、毎日 1 回自動で取り込みます。')}`);
 }
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ ran?: string; license_key?: string }> }) {
@@ -310,7 +319,36 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
 // 自動の更新（docs/product-spec.md §8-2）。更新はお客さんのリポジトリの GitHub Actions が毎日 1 回行う
 async function UpdateSection() {
-  const u = await updateState();
+  const [u, settings] = await Promise.all([updateState(), getSettings()]);
+  const setupUrl = workflowSetupUrl();
+  const added = settings.update_workflow === 'added' || (process.env.VERCEL_GIT_COMMIT_MESSAGE ?? '').startsWith('更新: v');
+  const setup = !added && (
+    <div className="notice">
+      <p><strong>自動の更新が、まだ有効になっていません。</strong>はじめに 1 回だけ、次の手順で有効にしてください。</p>
+      {setupUrl ? (
+        <ol>
+          <li>
+            <a className="button button-primary" href={setupUrl} target="_blank" rel="noopener noreferrer">自動の更新を有効にする</a>
+            　を押す（GitHub の画面が開き、更新の手順のファイルが入った状態になっています）
+          </li>
+          <li>開いた画面の右上の緑の「<strong>Commit changes…</strong>」を押し、出てきた画面でもう一度「<strong>Commit changes</strong>」を押す</li>
+          <li>
+            この画面に戻って、
+            <form action={markWorkflowAdded} style={{ display: 'inline' }}>
+              <button type="submit" className="button">有効にしました</button>
+            </form>
+            　を押す
+          </li>
+        </ol>
+      ) : (
+        <p className="setup-note">このアプリが GitHub のリポジトリから動いていないため、ここからは有効にできません。</p>
+      )}
+    </div>
+  );
+  return <>{setup}<UpdateStatus u={u} /></>;
+}
+
+function UpdateStatus({ u }: { u: Awaited<ReturnType<typeof updateState>> }) {
   if (!u.latest) {
     return <p>今の版 {u.current}。最新の版を確かめられませんでした（GitHub につながらないときに出ます。しばらくして開き直してください）。</p>;
   }

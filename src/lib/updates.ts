@@ -1,5 +1,6 @@
 import 'server-only';
 import { APP_MAJOR } from './licenseKey';
+import { UPDATE_WORKFLOW_PATH, UPDATE_WORKFLOW_YML } from './updateWorkflow';
 import { APP_VERSION } from './version';
 
 // 自動の更新の様子（docs/product-spec.md §8-2）。更新そのものはお客さんのリポジトリの GitHub Actions が行う。
@@ -48,12 +49,26 @@ export function updateStateOf(releases: Release[] | null, current: string, major
 }
 
 // Vercel の Git の連携から、お客さんのリポジトリの更新の画面を作る（GitHub のときだけ）
-export function updateWorkflowUrl(e: Record<string, string | undefined> = process.env): string | null {
+function repoUrl(e: Record<string, string | undefined>): string | null {
   const owner = e.VERCEL_GIT_REPO_OWNER;
   const slug = e.VERCEL_GIT_REPO_SLUG;
   if (e.VERCEL_GIT_PROVIDER !== 'github' || !owner || !slug) return null;
   if (!/^[A-Za-z0-9-]{1,39}$/.test(owner) || !/^[A-Za-z0-9._-]{1,100}$/.test(slug)) return null;
-  return `https://github.com/${owner}/${slug}/actions/workflows/update.yml`;
+  return `https://github.com/${owner}/${slug}`;
+}
+
+export function updateWorkflowUrl(e: Record<string, string | undefined> = process.env): string | null {
+  const base = repoUrl(e);
+  return base ? `${base}/actions/workflows/update.yml` : null;
+}
+
+// 自動の更新を入れる画面：GitHub の新しいファイルの画面を、名前と中身を入れた状態で開く
+export function workflowSetupUrl(e: Record<string, string | undefined> = process.env): string | null {
+  const base = repoUrl(e);
+  if (!base) return null;
+  const ref = e.VERCEL_GIT_COMMIT_REF && /^[A-Za-z0-9._/-]{1,100}$/.test(e.VERCEL_GIT_COMMIT_REF) ? e.VERCEL_GIT_COMMIT_REF : 'main';
+  const q = new URLSearchParams({ filename: UPDATE_WORKFLOW_PATH, value: UPDATE_WORKFLOW_YML });
+  return `${base}/new/${ref}?${q}`;
 }
 
 async function fetchReleases(): Promise<Release[] | null> {

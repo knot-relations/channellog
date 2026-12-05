@@ -8,7 +8,8 @@ vi.mock('server-only', () => ({}));
 // @ts-expect-error JS のスクリプト（型の宣言なし）
 import { acceptable, KEEP, pickUpdate, replaceTree, TARBALL_URL } from '../scripts/update.mjs';
 import { APP_MAJOR } from '../src/lib/licenseKey';
-import { parseReleases, updateStateOf, updateWorkflowUrl } from '../src/lib/updates';
+import { UPDATE_WORKFLOW_YML } from '../src/lib/updateWorkflow';
+import { parseReleases, updateStateOf, updateWorkflowUrl, workflowSetupUrl } from '../src/lib/updates';
 import { APP_VERSION } from '../src/lib/version';
 
 const read = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8');
@@ -70,8 +71,17 @@ describe('scripts/update.mjs（お客さんのリポジトリで動く更新）'
   });
 });
 
-describe('更新のワークフロー（release/github/update.yml）', () => {
-  const yml = readEither('release/github/update.yml', '.github/workflows/update.yml');
+describe('開発用のリポジトリを守る', () => {
+  it('scripts/update.mjs は release/versions.json があるリポジトリでは何もしない', () => {
+    const src = read('scripts/update.mjs');
+    const guard = src.indexOf("existsSync(join(root, 'release', 'versions.json'))");
+    expect(guard).toBeGreaterThan(0);
+    expect(guard).toBeLessThan(src.indexOf('replaceTree(src, root)'));
+  });
+});
+
+describe('更新のワークフロー（src/lib/updateWorkflow.ts）', () => {
+  const yml = UPDATE_WORKFLOW_YML;
 
   it('外部のアクションはコミットのハッシュで固定する', () => {
     const uses = [...yml.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]);
@@ -131,5 +141,14 @@ describe('src/lib/updates.ts（管理画面と見張り）', () => {
       .toBe('https://github.com/acme/chat-archive/actions/workflows/update.yml');
     expect(updateWorkflowUrl({ VERCEL_GIT_PROVIDER: 'gitlab', VERCEL_GIT_REPO_OWNER: 'a', VERCEL_GIT_REPO_SLUG: 'b' })).toBeNull();
     expect(updateWorkflowUrl({ VERCEL_GIT_PROVIDER: 'github', VERCEL_GIT_REPO_OWNER: 'a/../b', VERCEL_GIT_REPO_SLUG: 'b' })).toBeNull();
+  });
+
+  it('自動の更新を入れる画面は、GitHub の新しいファイルの画面に名前と中身を入れて開く', () => {
+    const url = new URL(workflowSetupUrl({ VERCEL_GIT_PROVIDER: 'github', VERCEL_GIT_REPO_OWNER: 'acme', VERCEL_GIT_REPO_SLUG: 'ca', VERCEL_GIT_COMMIT_REF: 'main' })!);
+    expect(url.origin + url.pathname).toBe('https://github.com/acme/ca/new/main');
+    expect(url.searchParams.get('filename')).toBe('.github/workflows/update.yml');
+    expect(url.searchParams.get('value')).toBe(UPDATE_WORKFLOW_YML);
+    expect(url.href.length).toBeLessThan(8000);
+    expect(workflowSetupUrl({})).toBeNull();
   });
 });
