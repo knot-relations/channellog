@@ -3,6 +3,7 @@ import { sql } from '@/lib/db';
 import { Deadline } from '@/lib/ingest/deadline';
 import { processInbox, type EventContext } from '@/lib/ingest/events';
 import { kickContinue } from '@/lib/cron';
+import { canIngest } from '@/lib/license';
 import { getSettings, setupStateOf } from '@/lib/settings';
 import { verifySlackSignature } from '@/lib/slack/verify';
 import { unsignedChallenge } from '@/lib/slack/urlVerification';
@@ -50,6 +51,10 @@ export async function POST(req: Request) {
   if (payload.team_id && payload.team_id !== settings.slack_team_id) {
     return new Response('wrong team', { status: 403 });
   }
+
+  // 試用が終わってキーが無いときは受け取ったことにして捨てる（product-spec §9-2）。
+  // 失敗で返すと Slack が再送を続け、やがてイベントの配信を止めてしまう
+  if (!(await canIngest())) return new Response('ok');
 
   // 同じ event_id（Slack の再送）は入れない
   const s = sql();

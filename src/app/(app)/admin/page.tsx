@@ -10,6 +10,8 @@ import { limitsLifted, setLimitsLifted } from '@/lib/capacity';
 import { limitsFor } from '@/lib/capacityRules';
 import { APP_DB_REGION, dbProviderOf, dbRegionOf, DB_LABEL, FREE_DB_BYTES, regionLabel } from '@/lib/dbProvider';
 import { env } from '@/lib/env';
+import { licenseState, memberCount, purchaseUrl, registerLicenseKey } from '@/lib/license';
+import { getSettings } from '@/lib/settings';
 
 // 管理画面（docs/spec.md §8）。Slack の管理者・オーナーだけ。
 // 取り込みの状況・初回の取り込みの「続きを進める」・容量。
@@ -70,10 +72,30 @@ async function setHidden(channelId: string, hide: boolean) {
   redirect(`/admin?ran=${encodeURIComponent(msg)}`);
 }
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ ran?: string }> }) {
+// ライセンスキーを入れる（docs/product-spec.md §9-2）
+const KEY_FAILURE: Record<string, string> = {
+  format: 'キーの形が違います。メールのキーを、前後の空白を含めずにそのまま貼ってください。',
+  signature: 'キーを確かめられませんでした。一部が欠けていないか確かめてください。',
+  team: 'このキーは別のワークスペース用です。購入したときのワークスペースとつないでいるか確かめてください。',
+  major: 'このキーはこの版のアプリでは使えません。',
+  no_public_key: 'この版のアプリはまだキーを受け付けません。新しい版に更新してください。',
+};
+
+async function registerKey(form: FormData) {
+  'use server';
   const viewer = await requireViewer();
   if (!viewer.isAdmin) redirect('/');
-  const { ran } = await searchParams;
+  const key = String(form.get('license_key') ?? '');
+  const r = await registerLicenseKey(key);
+  if (!r.ok) redirect(`/admin?ran=${encodeURIComponent(KEY_FAILURE[r.reason])}`);
+  scheduleContinue(1, 'initial');
+  redirect(`/admin?ran=${encodeURIComponent('キーを入れました。取り込みを再開し、止まっていたあいだの分も取り込み直します。')}`);
+}
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ ran?: string; license_key?: string }> }) {
+  const viewer = await requireViewer();
+  if (!viewer.isAdmin) redirect('/');
+  const { ran, license_key: keyFromPurchase } = await searchParams;
   const s = sql();
   // 問い合わせは 1 つずつ順に待つ。Promise.all でまとめて投げると、この画面だけ
   // 応答が返らずに 5 分で打ち切られていた（2026-11-20。順にすると全部で 0.1 秒で終わる）
@@ -89,6 +111,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const provider = dbProviderOf(env.databaseUrl);
   const dbFree = FREE_DB_BYTES[provider];
   const dbRegion = dbRegionOf(env.databaseUrl);
+  const license = await licenseState();
+  const members = await memberCount();
+  const teamId = (await getSettings()).slack_team_id ?? '';
+  const buyUrl = purchaseUrl(teamId, members);
+  const day = (d: Date) => d.toISOString().slice(0, 10);
   const incomplete = channels.filter((c) => !c.hidden_at && !c.deleted_at && c.bot_is_member && !c.initial_done).length;
  
 
@@ -99,6 +126,54 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </header>
       <div className="admin-body">
         {ran && <p className="notice" role="status">{ran}</p>}
+
+        <section>
+          <h2>ライセンス</h2>
+          {license.kind === 'licensed' ? (
+            <table className="table">
+              <tbody>
+                <tr><th>状態</th><td>購入済み</td></tr>
+                <tr>
+                  <th>人数</th>
+                  <td>
+                    {members} 人 ／ {license.payload.seats === null ? '上限なし' : `${license.payload.seats} 人まで`}
+                    {license.payload.seats !== null && members > license.payload.seats && '（超えています。取り込みは続けます）'}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          ) : license.kind === 'trial' ? (
+            <p>
+              試用中です。あと {license.daysLeft} 日（{day(license.endsAt)} まで）。
+              試用が終わると新しいメッセージの取り込みを止めます（取り込んだものは、そのまま読めます）。
+            </p>
+          ) : (
+            <p className="notice" role="status">
+              試用の期間が {day(license.endedAt)} に終わったため、新しいメッセージの取り込みを止めています。
+              取り込んだものは、そのまま読めます。購入してキーを入れると、止まっていたあいだの分も取り込み直します
+              （Slack の無料プランで見えている 90 日以内のものは失われません）。
+            </p>
+          )}
+          {license.kind !== 'licensed' && (
+            <>
+              <p>
+                <a className="button button-primary" href={buyUrl} target="_blank" rel="noopener noreferrer">購入する</a>
+              </p>
+              <p className="setup-note">
+                購入ページには、このワークスペースの ID と人数（{members} 人）だけを渡します。メッセージなどの中身は渡しません。
+                購入するとキーがメールで届きます。下に貼ってください。
+              </p>
+              <form action={registerKey} className="setup-form">
+                <label>
+                  ライセンスキー
+                  <input name="license_key" required autoComplete="off" spellCheck={false}
+                    defaultValue={typeof keyFromPurchase === 'string' ? keyFromPurchase.slice(0, 2000) : undefined} />
+                </label>
+                <button type="submit" className="button">キーを入れる</button>
+              </form>
+            </>
+          )}
+        </section>
 
         <section>
           <h2>見張り</h2>

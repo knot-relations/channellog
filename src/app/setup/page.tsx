@@ -42,7 +42,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
       <Card title="データベースを読めません">
         <p className="login-error" role="alert">データベースにつながらないか、中の設定を読めませんでした。</p>
         <p>
-          Vercel のプロジェクトに Neon か Supabase がつながっているか（Storage）を確かめてください。
+          Vercel のプロジェクトに Neon がつながっているか（Storage）を確かめてください。
           環境変数に <code>CRON_SECRET</code> を入れている場合は、途中で値を変えていないか確かめてください（変えたなら元の値に戻してください）。
         </p>
       </Card>

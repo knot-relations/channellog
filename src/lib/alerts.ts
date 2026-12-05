@@ -5,18 +5,48 @@ import { requireSlack } from './settings';
 import { currentLimits, storedBytes } from './capacity';
 import { WARN_RATIO } from './capacityRules';
 import { dbProviderOf, DB_LABEL, FREE_DB_BYTES } from './dbProvider';
+import { licenseState, memberCount } from './license';
+import { TRIAL_WARN_DAYS } from './licenseKey';
 
 // 見張り（docs/spec.md §9）。黙って止まるのがいちばん怖い。
-// 問題が無ければ何も送らない。同じ問題は初回と、その後 3 日ごとに 1 回だけ。
+// 問題が無ければ何も送らない。同じ問題は初回と、その後 3 日ごとに 1 回だけ（once のものは初回だけ）。
 // 通知に書くのは「何が・どこで・いつから」まで。メッセージの本文やファイルの中身は書かない。
 
 const RESEND_DAYS = 3;
 
-type Problem = { key: string; message: string };
+type Problem = { key: string; message: string; once?: boolean };
 
 export async function findProblems(): Promise<Problem[]> {
   const s = sql();
   const problems: Problem[] = [];
+
+  // ライセンス（product-spec §9-2）。止まっているあいだは、チャンネルごとの「取り込めていない」は出さない
+  const license = await licenseState();
+  const stopped = license.kind === 'expired';
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  if (license.kind === 'trial' && license.daysLeft <= TRIAL_WARN_DAYS) {
+    problems.push({
+      key: 'license:ending', once: true,
+      message: `試用の期間があと ${license.daysLeft} 日（${day(license.endsAt)} まで）で終わります。` +
+        `終わると新しいメッセージの取り込みを止めます（読むのはそのままできます）。管理画面から購入できます`,
+    });
+  }
+  if (stopped) {
+    problems.push({
+      key: 'license:stopped', once: true,
+      message: `試用の期間が ${day(license.endedAt)} に終わったため、新しいメッセージの取り込みを止めています。` +
+        `管理画面から購入してキーを入れると、止まっていたあいだの分も取り込み直します`,
+    });
+  }
+  if (license.kind === 'licensed' && license.payload.seats !== null) {
+    const members = await memberCount();
+    if (members > license.payload.seats) {
+      problems.push({
+        key: 'license:seats',
+        message: `ワークスペースの人数（${members} 人）が、ライセンスの人数（${license.payload.seats} 人）を超えています。取り込みは続けます`,
+      });
+    }
+  }
 
   // 取り込み（初回か毎日の照合）が 2 日以上成功していないチャンネル
   const stale = await s<{ channel_id: string; name: string; last: Date | null; err: string | null }[]>`
@@ -30,7 +60,7 @@ export async function findProblems(): Promise<Problem[]> {
       and c.first_seen_at < now() - interval '2 days'
       and coalesce(greatest(i.last_success_at, d.last_success_at), '-infinity') < now() - interval '2 days'
   `;
-  for (const r of stale) {
+  for (const r of stopped ? [] : stale) {
     const since = r.last ? `${r.last.toISOString().slice(0, 10)} 以降` : 'まだ一度も';
     problems.push({
       key: `stale:${r.channel_id}`,
@@ -115,7 +145,7 @@ export async function checkAndAlert(): Promise<number> {
       returning last_sent_at
     `;
     const due = !row.last_sent_at ||
-      row.last_sent_at.getTime() < Date.now() - RESEND_DAYS * 24 * 60 * 60 * 1000;
+      (!p.once && row.last_sent_at.getTime() < Date.now() - RESEND_DAYS * 24 * 60 * 60 * 1000);
     if (due) toSend.push(p);
   }
   const { alertWebhookUrl } = await requireSlack();

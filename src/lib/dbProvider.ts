@@ -1,7 +1,7 @@
 // どの Postgres につないでいるか・無料プランの DB の上限（docs/product-spec.md §3・§7）。
 // テストから読むので server-only にしない。接続文字列はホスト名しか見ない。
 
-export type DbProvider = 'neon' | 'supabase' | 'other';
+export type DbProvider = 'neon' | 'other';
 
 export function dbProviderOf(url: string): DbProvider {
   let host = '';
@@ -11,7 +11,6 @@ export function dbProviderOf(url: string): DbProvider {
     return 'other';
   }
   if (host.endsWith('.neon.tech')) return 'neon';
-  if (host.endsWith('.supabase.com') || host.endsWith('.supabase.co')) return 'supabase';
   return 'other';
 }
 
@@ -20,11 +19,10 @@ const MB = 1024 * 1024;
 // 無料プランの DB の大きさの上限（2026-12 時点）。有料かは分からないので、近づいたら知らせるだけにする
 export const FREE_DB_BYTES: Record<DbProvider, number | null> = {
   neon: 1024 * MB, // Neon Free: 1 プロジェクト 1GB（超えると書き込みが止まる）
-  supabase: 500 * MB, // Supabase Free: 500MB
   other: null,
 };
 
-export const DB_LABEL: Record<DbProvider, string> = { neon: 'Neon', supabase: 'Supabase', other: 'Postgres' };
+export const DB_LABEL: Record<DbProvider, string> = { neon: 'Neon', other: 'Postgres' };
 
 // DB の地域（docs/product-spec.md §12）。デプロイボタンでは地域を決められず、Neon も Blob も
 // 最初は Washington, D.C. になっている。アプリの関数はシンガポール（sin1・vercel.json）で動くので、
@@ -47,8 +45,7 @@ export function regionLabel(region: string): string {
   return REGION_LABEL[region] ?? region;
 }
 
-// Neon:     ep-xxx-pooler.ap-southeast-1.aws.neon.tech / ep-xxx.c-2.us-east-1.aws.neon.tech
-// Supabase: aws-0-ap-southeast-1.pooler.supabase.com（db.<ref>.supabase.co には地域が無い）
+// Neon: ep-xxx-pooler.ap-southeast-1.aws.neon.tech / ep-xxx.c-2.us-east-1.aws.neon.tech
 export function dbRegionOf(url: string): string | null {
   let host = '';
   try {
@@ -56,8 +53,6 @@ export function dbRegionOf(url: string): string | null {
   } catch {
     return null;
   }
-  const supa = /^aws-\d+-([a-z0-9-]+)\.pooler\.supabase\.com$/.exec(host);
-  if (supa) return supa[1];
   if (host.endsWith('.neon.tech')) {
     const labels = host.split('.');
     const i = labels.findIndex((l) => l === 'aws' || l === 'azure');
@@ -73,7 +68,7 @@ export function farDbRegion(url: string): string | null {
 }
 
 // 接続文字列から、postgres.js がサーバーに送ってしまう余計なパラメータを落とす。
-// （Supabase の接続文字列には supa=... が、Prisma 向けのものには pgbouncer=true などが付いていて、
+// （接続文字列に channel_binding や、Prisma 向けの pgbouncer=true などが付いていると、
 //  そのまま渡すと「知らない設定」としてサーバーに断られる）。sslmode だけ残す
 export function normalizeDatabaseUrl(url: string): string {
   const u = new URL(url);

@@ -15,7 +15,8 @@ export type SettingKey =
   | 'slack_bot_user_id'
   | 'alert_webhook_url'
   | 'storage_limit' // ファイルの保存量の上限。無ければ既定（無料プランの上限）。'off' で外す（§7）
-  | 'setup_completed_at';
+  | 'setup_completed_at'
+  | 'license_key'; // ライセンスキー（§9-2）。管理画面で管理者が入れる
 
 export type Settings = Partial<Record<SettingKey, string>>;
 

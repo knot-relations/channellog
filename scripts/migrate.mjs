@@ -16,24 +16,20 @@ import postgres from 'postgres';
 const dir = join(dirname(fileURLToPath(import.meta.url)), '../db/migrations');
 const LOCK_KEY = 738201; // このアプリのマイグレーション用の番号（ほかと重ならなければ何でもよい）
 
-// プールを通さない接続（Supabase はセッションモード）を使う。ロックとトランザクションを確実にするため。
-// Neon をつなぐと DATABASE_URL_UNPOOLED、Supabase をつなぐと POSTGRES_URL_NON_POOLING を Vercel が入れる
-const rawUrl =
-  process.env.DATABASE_URL_UNPOOLED ||
-  process.env.POSTGRES_URL_NON_POOLING ||
-  process.env.DATABASE_URL ||
-  process.env.POSTGRES_URL;
+// プールを通さない接続を使う。ロックとトランザクションを確実にするため。
+// Neon をつなぐと Vercel が DATABASE_URL_UNPOOLED を入れる
+const rawUrl = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 
 if (!rawUrl) {
   if (process.env.VERCEL) {
-    console.error('マイグレーション: DB の接続先がありません。Vercel のプロジェクトに Neon か Supabase をつないでください（Storage）');
+    console.error('マイグレーション: DB の接続先がありません。Vercel のプロジェクトに Neon をつないでください（Storage）');
     process.exit(1);
   }
   console.log('マイグレーション: DATABASE_URL が無いので飛ばします（手元のビルド）');
   process.exit(0);
 }
 
-// postgres.js は知らないパラメータをサーバーに送ってしまう（Supabase の supa=... など）。sslmode だけ残す
+// postgres.js は知らないパラメータをサーバーに送ってしまう（channel_binding など）。sslmode だけ残す
 // （src/lib/dbProvider.ts の normalizeDatabaseUrl と同じ）
 let url;
 try {
@@ -60,7 +56,7 @@ try {
       applied_at timestamptz not null default now()
     )
   `;
-  // Supabase では public の表が Data API（REST）から見えてしまうので、RLS を有効にして閉じる（0003 と同じ理由）
+  // どの表も RLS を有効にし、許可を作らない（DB の Data API などから読めないように。0003 と同じ）
   await sql`alter table schema_migrations enable row level security`;
   const done = new Set((await sql`select name from schema_migrations`).map((r) => r.name));
   const todo = files.filter((f) => !done.has(f));

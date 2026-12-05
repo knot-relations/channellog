@@ -7,12 +7,7 @@ describe('DB の地域（ホスト名から読む）', () => {
     expect(dbRegionOf('postgres://u:p@ep-cool-name-123456.c-2.us-east-1.aws.neon.tech/db')).toBe('us-east-1');
     expect(dbRegionOf('postgres://u:p@ep-x.eastus2.azure.neon.tech/db')).toBe('eastus2');
   });
-  it('Supabase の pooler', () => {
-    expect(dbRegionOf('postgres://u.ref:p@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres')).toBe('ap-northeast-1');
-    expect(dbRegionOf('postgres://u.ref:p@aws-1-us-east-1.pooler.supabase.com:5432/postgres')).toBe('us-east-1');
-  });
   it('分からないときは null（知らせない）', () => {
-    expect(dbRegionOf('postgres://u:p@db.abcdef.supabase.co:5432/postgres')).toBeNull();
     expect(dbRegionOf('postgres://u:p@localhost/db')).toBeNull();
     expect(dbRegionOf('not a url')).toBeNull();
   });

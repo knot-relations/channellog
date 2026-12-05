@@ -359,19 +359,18 @@ describe('容量の上限（product-spec §7）', async () => {
   });
 });
 
-describe('Supabase にもつなげる（product-spec §3・§4）', async () => {
+describe('DB の接続（product-spec §3・§4）', async () => {
   const { dbProviderOf, normalizeDatabaseUrl } = await import('../src/lib/dbProvider');
   it('つなぎ先を見分ける', () => {
     expect(dbProviderOf('postgresql://u:p@ep-x-pooler.ap-southeast-1.aws.neon.tech/neondb')).toBe('neon');
-    expect(dbProviderOf('postgres://u.ref:p@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres')).toBe('supabase');
     expect(dbProviderOf('postgres://u:p@localhost/db')).toBe('other');
   });
   it('サーバーに断られる余計なパラメータを落とし、sslmode は残す', () => {
-    const u = normalizeDatabaseUrl('postgres://u.ref:p@aws-0-x.pooler.supabase.com:6543/postgres?sslmode=require&supa=base-pooler.x&pgbouncer=true');
-    expect(u).toBe('postgres://u.ref:p@aws-0-x.pooler.supabase.com:6543/postgres?sslmode=require');
+    const u = normalizeDatabaseUrl('postgres://u:p@ep-x-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require&pgbouncer=true');
+    expect(u).toBe('postgres://u:p@ep-x-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require');
     expect(read(join(__dirname, '../scripts/migrate.mjs'))).toMatch(/k !== 'sslmode'/);
   });
-  it('どの表も RLS を有効にする（Supabase の Data API から読めないように）', () => {
+  it('どの表も RLS を有効にする（DB の Data API などから読めないように）', () => {
     const dir = join(__dirname, '../db/migrations');
     const all = readdirSync(dir).filter((f) => f.endsWith('.sql')).map((f) => read(join(dir, f)).replace(/--.*$/gm, '')).join('\n');
     const tables = [...all.matchAll(/create table (?:if not exists )?(\w+)/gi)].map((m) => m[1]);

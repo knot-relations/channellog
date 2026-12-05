@@ -5,10 +5,10 @@ import 'server-only';
 // Slack の値は DB の settings（src/lib/settings.ts）、鍵の元は DB の app_secret（src/lib/keys.ts）にある。
 
 export const env = {
-  // Neon をつなぐと DATABASE_URL、Supabase をつなぐと POSTGRES_URL を Vercel が入れる（どちらもプールを通る接続）
+  // Neon をつなぐと Vercel が DATABASE_URL（プールを通る接続）を入れる
   get databaseUrl() {
-    const v = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-    if (!v) throw new Error('DB の接続先がありません。Vercel のプロジェクトに Neon か Supabase をつないでください（Storage）');
+    const v = process.env.DATABASE_URL;
+    if (!v) throw new Error('DB の接続先がありません。Vercel のプロジェクトに Neon をつないでください（Storage）');
     return v;
   },
   // このアプリの URL。Vercel が入れる本番の URL から決める（独自ドメインなどで変えたいときだけ APP_URL）
