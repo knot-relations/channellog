@@ -8,6 +8,7 @@ import { WARN_RATIO } from './capacityRules';
 import { dbProviderOf, DB_LABEL, FREE_DB_BYTES } from './dbProvider';
 import { licenseState, memberCount } from './license';
 import { TRIAL_WARN_DAYS } from './licenseKey';
+import { UPDATE_STALE_DAYS, updateState } from './updates';
 
 // 見張り（docs/spec.md §9）。黙って止まるのがいちばん怖い。
 // 問題が無ければ何も送らない。同じ問題は初回と、その後 3 日ごとに 1 回だけ（once のものは初回だけ）。
@@ -124,6 +125,16 @@ export async function findProblems(): Promise<Problem[]> {
           `無料プランのままだと、上限で取り込みが止まります（有料プランなら気にしなくて構いません）`,
       });
     }
+  }
+
+  // 自動の更新（product-spec §8-2）。新しい版が出てから 14 日たっても入っていない
+  const update = await updateState();
+  if (update.latest && update.staleDays !== null && update.staleDays >= UPDATE_STALE_DAYS) {
+    problems.push({
+      key: `update:${update.latest.version}`,
+      message: `新しい版（${update.latest.version}）が出てから ${update.staleDays} 日たちましたが、まだ入っていません（今は ${update.current}）。` +
+        `自動の更新が止まっているかもしれません。管理画面の「今すぐ更新する」から更新できます`,
+    });
   }
 
   return problems;

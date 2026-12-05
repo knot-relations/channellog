@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { Suspense } from 'react';
 import { bytesLabel, dateTimeLabel } from '@/components/format';
 import { findProblems } from '@/lib/alerts';
 import { requireViewer } from '@/lib/auth';
@@ -13,6 +14,7 @@ import { APP_DB_REGION, dbProviderOf, dbRegionOf, DB_LABEL, FREE_DB_BYTES, regio
 import { env } from '@/lib/env';
 import { licenseState, memberCount, purchaseUrl, registerLicenseKey } from '@/lib/license';
 import { getSettings } from '@/lib/settings';
+import { updateState } from '@/lib/updates';
 import { APP_VERSION } from '@/lib/version';
 
 // 管理画面（docs/spec.md §8）。Slack の管理者・オーナーだけ。
@@ -187,6 +189,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </p>
         </section>
 
+        <section>
+          <h2>版と更新</h2>
+          <Suspense fallback={<p>今の版 {APP_VERSION}（最新の版を確かめています…）</p>}>
+            <UpdateSection />
+          </Suspense>
+        </section>
+
         {incomplete > 0 && (
           <section>
             <h2>初回の取り込み</h2>
@@ -296,5 +305,40 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </section>
       </div>
     </div>
+  );
+}
+
+// 自動の更新（docs/product-spec.md §8-2）。更新はお客さんのリポジトリの GitHub Actions が毎日 1 回行う
+async function UpdateSection() {
+  const u = await updateState();
+  if (!u.latest) {
+    return <p>今の版 {u.current}。最新の版を確かめられませんでした（GitHub につながらないときに出ます。しばらくして開き直してください）。</p>;
+  }
+  if (u.behind.length === 0) {
+    return <p>今の版 {u.current}。最新です。新しい版が出ると、毎日 1 回自動で取り込みます。</p>;
+  }
+  return (
+    <>
+      <p>
+        今の版 {u.current}。新しい版 <strong>{u.latest.version}</strong> が出ています。ふだんは 1 日以内に自動で入ります。
+        {u.staleDays !== null && u.staleDays >= 2 && '自動の更新が止まっているかもしれません。'}
+      </p>
+      <ul className="problems">
+        {u.behind.map((r) => <li key={r.version}>{r.version}（{r.date}）: {r.notes}</li>)}
+      </ul>
+      {u.updateUrl ? (
+        <>
+          <p>
+            <a className="button button-primary" href={u.updateUrl} target="_blank" rel="noopener noreferrer">今すぐ更新する</a>
+          </p>
+          <p className="setup-note">
+            GitHub の更新の画面が開きます。右の「Run workflow」を押すと、数分で新しい版に入れ替わります。
+            「This scheduled workflow is disabled」と出ていたら、「Enable workflow」を押してから押してください。
+          </p>
+        </>
+      ) : (
+        <p className="setup-note">このアプリの GitHub のリポジトリの「Actions」→「更新」→「Run workflow」で、今すぐ更新できます。</p>
+      )}
+    </>
   );
 }

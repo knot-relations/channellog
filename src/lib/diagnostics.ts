@@ -10,6 +10,7 @@ import { redact } from './redact';
 import { getSettings, setupStateOf, type SettingKey } from './settings';
 import { BOT_SCOPES } from './slack/manifest';
 import { deleteObject, openObject, uploadObject } from './storage';
+import { updateState } from './updates';
 import { APP_VERSION } from './version';
 
 // 自己診断と診断情報（docs/product-spec.md §9-5）。
@@ -131,7 +132,7 @@ const iso = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 16).re
 export async function diagnosticsText(checksOrPromise: Check[] | Promise<Check[]>): Promise<string> {
   const s = sql();
   // 互いに関係のない読み出しは同時に走らせる
-  const [settings, l, members, [db], limits, stored, files, [inbox], channels, errors] = await Promise.all([
+  const [settings, l, members, [db], limits, stored, files, [inbox], channels, errors, update] = await Promise.all([
     getSettings(),
     licenseState(),
     memberCount(),
@@ -145,13 +146,15 @@ export async function diagnosticsText(checksOrPromise: Check[] | Promise<Check[]
       from event_inbox`,
     channelStatuses(),
     recentErrors(30),
+    updateState(),
   ]);
   const checks = await checksOrPromise;
   const lines: string[] = [];
   const push = (...l: string[]) => lines.push(...l);
 
   push('== アプリ ==',
-    `版: ${APP_VERSION}`,
+    `版: ${APP_VERSION}（最新 ${update.latest?.version ?? '確かめられず'}${update.staleDays !== null ? `・入っていない版が出てから ${update.staleDays} 日` : ''}）`,
+    `リポジトリ: ${update.updateUrl ? 'GitHub' : (process.env.VERCEL_GIT_PROVIDER ?? '-')}`,
     `コミット: ${process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? '-'}`,
     `関数の地域: ${process.env.VERCEL_REGION ?? '-'}`,
     `ワークスペース: ${settings.slack_team_id ?? '-'}`,
