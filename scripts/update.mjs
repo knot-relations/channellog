@@ -3,7 +3,8 @@
 //   node scripts/update.mjs
 //
 // 1. 配布用の公開リポジトリの release.json を読み、同じ大きな版で今より新しい版があるか見る
-// 2. あれば、その版のタグの中身を取ってきて、リポジトリの中身（.git と .github を除く）を丸ごと入れ替える
+// 2. あれば、配布用のリポジトリの main の中身を取ってきて、リポジトリの中身（.git と .github を除く）を丸ごと入れ替える。
+//    取ってきたものの版が release.json に載っていて、今より新しく、同じ大きな版のときだけ入れる
 // 3. コミットとプッシュはワークフローが行う（GITHUB_OUTPUT に updated・from・to を書く）
 //
 // - お客さんの設定はリポジトリに無い（環境変数と DB）ので、丸ごと入れ替えてよい
@@ -16,7 +17,7 @@ import { join, resolve } from 'node:path';
 
 export const DIST = 'rioone-lgtm/chat-archive-dist';
 export const RELEASE_JSON_URL = `https://raw.githubusercontent.com/${DIST}/main/release.json`;
-export const tarballUrl = (version) => `https://codeload.github.com/${DIST}/tar.gz/refs/tags/v${version}`;
+export const TARBALL_URL = `https://codeload.github.com/${DIST}/tar.gz/refs/heads/main`;
 
 // 入れ替えないもの（リポジトリの一番上の名前）
 export const KEEP = ['.git', '.github'];
@@ -40,6 +41,14 @@ export function pickUpdate(release, current, major) {
   const ok = list.filter((r) => isVersion(r?.version) && r.major === major && compareVersions(r.version, current) > 0);
   ok.sort((x, y) => compareVersions(y.version, x.version));
   return ok[0] ?? null;
+}
+
+// 取ってきた中身（got）を、今の版（current）の上に入れてよいか
+export function acceptable(release, got, current) {
+  const list = Array.isArray(release?.releases) ? release.releases : [];
+  return isVersion(got.version) && got.productMajor === current.productMajor &&
+    compareVersions(got.version, current.version) > 0 &&
+    list.some((r) => r?.version === got.version && r.major === current.productMajor);
 }
 
 function readPackage(dir) {
@@ -72,7 +81,8 @@ async function main() {
 
   const res = await fetch(RELEASE_JSON_URL, { headers: { 'cache-control': 'no-cache' } });
   if (!res.ok) throw new Error(`release.json を読めませんでした（${res.status}）`);
-  const next = pickUpdate(await res.json(), pkg.version, pkg.productMajor);
+  const release = await res.json();
+  const next = pickUpdate(release, pkg.version, pkg.productMajor);
   if (!next) {
     console.log(`今の版 v${pkg.version} が最新です。`);
     output({ updated: 'false' });
@@ -81,28 +91,31 @@ async function main() {
 
   console.log(`v${pkg.version} → v${next.version} に更新します。`);
   const work = mkdtempSync(join(tmpdir(), 'chat-archive-update-'));
+  let to;
   try {
-    const tar = await fetch(tarballUrl(next.version));
-    if (!tar.ok) throw new Error(`v${next.version} の中身を取ってこられませんでした（${tar.status}）`);
+    const tar = await fetch(TARBALL_URL);
+    if (!tar.ok) throw new Error(`新しい版の中身を取ってこられませんでした（${tar.status}）`);
     const file = join(work, 'release.tar.gz');
     writeFileSync(file, Buffer.from(await tar.arrayBuffer()));
     const src = join(work, 'src');
     execFileSync('mkdir', ['-p', src]);
     execFileSync('tar', ['-xzf', file, '-C', src, '--strip-components=1']);
 
-    // 取ってきたものが、言われた版そのものかを確かめてから入れ替える
+    // 取ってきたものが、release.json に載っている新しい版かを確かめてから入れ替える
+    // （読んだあとに次の版が出ていれば、そちらが入る。それでも同じ決まりで確かめる）
     const got = readPackage(src);
-    if (got.version !== next.version || got.productMajor !== pkg.productMajor) {
-      throw new Error(`取ってきた中身の版（v${got.version}）が、release.json（v${next.version}）と合いません`);
+    if (!acceptable(release, got, pkg)) {
+      throw new Error(`取ってきた中身の版（v${got.version}）が、入れてよい版ではありません（release.json では v${next.version}）`);
     }
     if (!existsSync(join(src, 'scripts', 'update.mjs'))) {
       throw new Error('取ってきた中身に scripts/update.mjs がありません（次から更新できなくなるので入れません）');
     }
     replaceTree(src, root);
+    to = got.version;
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
-  output({ updated: 'true', from: pkg.version, to: next.version });
+  output({ updated: 'true', from: pkg.version, to });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

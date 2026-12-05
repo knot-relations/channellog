@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 // @ts-expect-error JS のスクリプト（型の宣言なし）
-import { KEEP, pickUpdate, replaceTree, tarballUrl } from '../scripts/update.mjs';
+import { acceptable, KEEP, pickUpdate, replaceTree, TARBALL_URL } from '../scripts/update.mjs';
 import { APP_MAJOR } from '../src/lib/licenseKey';
 import { parseReleases, updateStateOf, updateWorkflowUrl } from '../src/lib/updates';
 import { APP_VERSION } from '../src/lib/version';
@@ -29,7 +29,16 @@ describe('scripts/update.mjs（お客さんのリポジトリで動く更新）'
     expect(pickUpdate(r, '0.4.0', 1)).toBeNull();
     expect(pickUpdate({}, '0.4.0', 1)).toBeNull();
     expect(pickUpdate(null, '0.4.0', 1)).toBeNull();
-    expect(tarballUrl('0.5.0')).toBe('https://codeload.github.com/rioone-lgtm/chat-archive-dist/tar.gz/refs/tags/v0.5.0');
+    expect(TARBALL_URL).toBe('https://codeload.github.com/rioone-lgtm/chat-archive-dist/tar.gz/refs/heads/main');
+  });
+
+  it('取ってきた中身は、release.json に載っていて、今より新しく、同じ大きな版のときだけ入れる', () => {
+    const r = { releases: [rel('0.5.0'), rel('0.6.0'), rel('2.0.0', 2)] };
+    const cur = { version: '0.5.0', productMajor: 1 };
+    expect(acceptable(r, { version: '0.6.0', productMajor: 1 }, cur)).toBe(true);
+    expect(acceptable(r, { version: '0.7.0', productMajor: 1 }, cur)).toBe(false); // 載っていない
+    expect(acceptable(r, { version: '0.5.0', productMajor: 1 }, cur)).toBe(false); // 新しくない
+    expect(acceptable(r, { version: '2.0.0', productMajor: 2 }, cur)).toBe(false); // 大きな版を越える
   });
 
   it('入れ替えは .git と .github を残し、ほかは新しい版と同じにする', () => {
