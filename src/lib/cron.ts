@@ -1,4 +1,5 @@
 import 'server-only';
+import { recordError } from './appErrors';
 import { after } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { sql } from './db';
@@ -52,6 +53,9 @@ async function claimRun(kind: SyncKind): Promise<boolean> {
 // 毎日・毎週の入口（Vercel Cron から呼ばれる）
 export async function runScheduled(req: Request, kind: 'daily' | 'weekly'): Promise<Response> {
   const who = await caller(req);
+  // Vercel Cron から呼ばれたときも、動いた日時を残す（自己診断で「定期実行が動いているか」を見る・§9-5）
+  if (who === 'vercel') await sql()`insert into cron_runs (kind, started_at) values (${kind}, now())
+    on conflict (kind) do update set started_at = now()`;
   if (who !== 'vercel' && !(await claimRun(kind))) {
     return Response.json({ skipped: true, reason: 'ran_recently' });
   }
@@ -66,7 +70,13 @@ export async function runContinue(req: Request, kind: SyncKind): Promise<Respons
 }
 
 async function run(kind: SyncKind, chain: number): Promise<Response> {
-  const summary: RunSummary = await runSync(kind);
+  let summary: RunSummary;
+  try {
+    summary = await runSync(kind);
+  } catch (e) {
+    await recordError('cron', e, `${kind} chain ${chain}`);
+    throw e;
+  }
   if (!summary.finished) scheduleContinue(chain + 1, kind);
   return Response.json({ ...summary, chain });
 }

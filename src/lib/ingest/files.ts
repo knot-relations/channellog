@@ -1,4 +1,5 @@
 import 'server-only';
+import { recordError } from '../appErrors';
 import { sql } from '../db';
 import { currentLimits, storedBytes } from '../capacity';
 import { decideStore, secondsNeeded, STREAM_FROM_BYTES } from '../capacityRules';
@@ -78,6 +79,7 @@ export async function storeFile(fileId: string, deadline: Deadline): Promise<Sto
       await s`update files set status = 'too_large', updated_at = now() where file_id = ${fileId}`;
       return 'not_stored';
     }
+    await recordError('file', e, `file ${fileId}`);
     await s`
       update files set status = 'failed',
         last_error = ${String((e as Error).message ?? e).slice(0, 500)}, updated_at = now()

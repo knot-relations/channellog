@@ -1,4 +1,5 @@
 import 'server-only';
+import { recordError } from '../appErrors';
 import { sql } from '../db';
 import { slackCall, SlackApiError, type SlackMessage } from '../slack/api';
 import { dateToTs } from '../ts';
@@ -114,6 +115,7 @@ export async function runChannelPass(
     return 'done';
   } catch (e) {
     const code = e instanceof SlackApiError ? e.code : String((e as Error).message ?? e);
+    await recordError('sync', e, `channel ${channelId} ${kind}`);
     await s`
       update sync_state set last_error = ${code}, last_error_at = now()
       where channel_id = ${channelId} and kind = ${kind}

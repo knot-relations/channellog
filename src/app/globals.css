@@ -287,3 +287,5 @@ details > summary.chan-heading { cursor: pointer; }
 .setup-manual { margin-top: 20px; }
 .setup-manual summary { cursor: pointer; color: var(--muted); }
 .setup-manifest { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }
+.support-message { font: inherit; padding: 8px 10px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: var(--bg); color: inherit; width: 100%; }
+.setup-form input[type="email"] { font: inherit; padding: 8px 10px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: var(--bg); color: inherit; }

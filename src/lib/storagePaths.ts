@@ -8,6 +8,7 @@ const PATH_PATTERNS = [
   /^files\/[A-Z0-9]+\/[A-Za-z0-9._-]{1,200}$/,
   /^emoji\/[a-z0-9_+\-']{1,100}$/,
   /^avatars\/[A-Z0-9]+$/,
+  /^diagnostics\/selftest-[0-9]{1,20}$/, // 自己診断で置いて読んで消す（§9-5）
 ];
 
 export function isAllowedPath(path: string): boolean {

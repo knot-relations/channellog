@@ -1,4 +1,5 @@
 import 'server-only';
+import { recordError } from '../appErrors';
 import { sql } from '../db';
 import { slackCall, type SlackChannel, type SlackMessage, type SlackUser } from '../slack/api';
 import type { Deadline } from './deadline';
@@ -182,6 +183,7 @@ export async function processInbox(deadline: Deadline, limit = 200, ctx: EventCo
       await s`update event_inbox set processed_at = now(), last_error = null where event_id = ${r.event_id}`;
       n++;
     } catch (e) {
+      await recordError('event', e, `event ${r.event_id} ${String((r.payload as { event?: { type?: unknown } })?.event?.type ?? '')}`);
       await s`update event_inbox set last_error = ${String((e as Error).message ?? e)}
               where event_id = ${r.event_id}`;
     }

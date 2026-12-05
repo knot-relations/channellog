@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { bytesLabel, dateTimeLabel } from '@/components/format';
@@ -12,6 +13,7 @@ import { APP_DB_REGION, dbProviderOf, dbRegionOf, DB_LABEL, FREE_DB_BYTES, regio
 import { env } from '@/lib/env';
 import { licenseState, memberCount, purchaseUrl, registerLicenseKey } from '@/lib/license';
 import { getSettings } from '@/lib/settings';
+import { APP_VERSION } from '@/lib/version';
 
 // 管理画面（docs/spec.md §8）。Slack の管理者・オーナーだけ。
 // 取り込みの状況・初回の取り込みの「続きを進める」・容量。
@@ -180,6 +182,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {problems.length === 0
             ? <p>問題はありません。</p>
             : <ul className="problems">{problems.map((p) => <li key={p.key}>{p.message}</li>)}</ul>}
+          <p>
+            うまく動かないときは <Link href="/admin/support">自己診断と問い合わせ</Link>（版 {APP_VERSION}）
+          </p>
         </section>
 
         {incomplete > 0 && (

@@ -1,4 +1,5 @@
 import 'server-only';
+import { recordError } from './appErrors';
 import { sql } from './db';
 import { env } from './env';
 import { requireSlack } from './settings';
@@ -161,6 +162,7 @@ export async function checkAndAlert(): Promise<number> {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ text }),
   });
+  if (!res.ok) await recordError('alert', new Error(`通知の Webhook が ${res.status} を返しました`));
   if (res.ok) {
     await s`update alert_state set last_sent_at = now() where key in ${s(toSend.map((p) => p.key))}`;
   }
