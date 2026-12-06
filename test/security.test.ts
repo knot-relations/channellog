@@ -384,3 +384,31 @@ describe('DB の接続（product-spec §3・§4）', async () => {
     expect(read(join(__dirname, '../scripts/migrate.mjs'))).toContain('alter table schema_migrations enable row level security');
   });
 });
+
+describe('作り手の表示', () => {
+  const read = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8');
+  it('ログイン画面と管理画面に出す。リンクはアプリのアドレスを伝えない', () => {
+    const credit = read('src/components/Credit.tsx');
+    expect(credit).toContain('rel="noopener noreferrer"');
+    expect(credit).toContain('本製品は Slack の公式製品ではありません');
+    expect(read('src/app/login/page.tsx')).toContain('<Credit />');
+    expect(read('src/app/(app)/admin/page.tsx')).toContain('<Credit />');
+  });
+  it('購入と問い合わせは、HP の新しいアドレスへ', async () => {
+    expect(read('src/lib/license.ts')).toContain("'https://www.knot-relations.com/channellog/buy'");
+    expect(read('src/lib/support.ts')).toContain("'https://www.knot-relations.com/api/channellog/support'");
+  });
+});
+
+describe('お知らせの送り先', () => {
+  const read = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8');
+  it('管理画面では、見られるチャンネルのときだけ名前を出す', () => {
+    const admin = read('src/app/(app)/admin/page.tsx');
+    expect(admin).toContain('await canSeeChannel(viewer.userId, appSettings.alert_channel_id)');
+  });
+  it('インストールの直後に、選んだチャンネルへ 1 通だけ知らせる（届かなくても設定は終える）', () => {
+    const cb = read('src/app/api/setup/callback/route.ts');
+    expect(cb).toContain('await sendWelcome(data.incoming_webhook.url)');
+    expect(cb).toMatch(/catch \{\s*\/\/ 送れなくても続ける/);
+  });
+});

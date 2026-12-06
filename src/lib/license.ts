@@ -10,7 +10,7 @@ import { getSettings, setSettings } from './settings';
  * 当方の購入ページ。ワークスペースの ID・人数・このアプリの URL を付けて開く（お客さんは打たない）。
  * 支払いが済むと、購入ページがこのアプリの管理画面を ?license_key=… 付きで開き、キーの欄が埋まる
  */
-export const PURCHASE_PAGE = 'https://www.knot-relations.com/chat-archive/buy';
+export const PURCHASE_PAGE = 'https://www.knot-relations.com/channellog/buy';
 
 export function purchaseUrl(teamId: string, members: number): string {
   const u = new URL(PURCHASE_PAGE);

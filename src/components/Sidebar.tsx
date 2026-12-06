@@ -2,6 +2,7 @@
 
 import { usePathname, useSearchParams } from 'next/navigation';
 import type { Viewer } from '@/lib/auth';
+import { PRODUCT_NAME } from '@/lib/product';
 import type { ViewChannel } from '@/lib/viewTypes';
 
 // 左のサイドバー（docs/spec.md §8）。見られるチャンネルだけが渡ってくる。
@@ -43,7 +44,7 @@ export function Sidebar({
         ) : (
           <a href="/" className="ws-name">{workspaceName}</a>
         )}
-        <div className="ws-sub">ChannelLog</div>
+        <div className="ws-sub">{PRODUCT_NAME}</div>
       </div>
       <form action="/search" className="search-form" role="search">
         <input type="search" name="q" defaultValue={query} key={query} placeholder="検索（in:#ch from:@人 on:2026-01-31）" aria-label="検索" />

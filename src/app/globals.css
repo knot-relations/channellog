@@ -263,7 +263,7 @@ details > summary.chan-heading { cursor: pointer; }
 .problems { color: var(--danger); }
 .placeholder { padding: 40px 24px; }
 
-.login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--side-bg); }
+.login { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; background: var(--side-bg); }
 .login-card { background: var(--bg); border-radius: 10px; padding: 32px 28px; max-width: 420px; width: 100%; }
 .login-card h1 { margin: 0 0 8px; font-size: 22px; }
 .login-card p { color: var(--muted); }
@@ -303,3 +303,9 @@ details > summary.chan-heading { cursor: pointer; }
 .setup-manifest { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }
 .support-message { font: inherit; padding: 8px 10px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: var(--bg); color: inherit; width: 100%; }
 .setup-form input[type="email"] { font: inherit; padding: 8px 10px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: var(--bg); color: inherit; }
+
+/* 作り手の表示（src/components/Credit.tsx） */
+.credit { margin-top: 24px; font-size: 12px; color: var(--muted); text-align: center; }
+.credit p { margin: 4px 0; }
+.credit a { color: inherit; }
+.login .credit { color: rgba(255, 255, 255, 0.7); }

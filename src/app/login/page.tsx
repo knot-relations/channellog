@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getViewer } from '@/lib/auth';
+import { Credit } from '@/components/Credit';
+import { PRODUCT_NAME } from '@/lib/product';
 import { setupState } from '@/lib/settings';
 
 // 設定が終わったかを毎回 DB で確かめる
@@ -21,11 +23,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <div className="login">
       <div className="login-card">
-        <h1>ChannelLog</h1>
+        <h1>{PRODUCT_NAME}</h1>
         <p>ワークスペースの過去のメッセージとファイルを読めます。Slack のアカウントでログインしてください。</p>
         {error && <p className="login-error" role="alert">{ERRORS[error] ?? 'ログインできませんでした。'}</p>}
         <a className="button button-primary" href="/api/auth/login">Slack でログイン</a>
       </div>
+      <Credit />
     </div>
   );
 }

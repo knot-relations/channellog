@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { Credit } from '@/components/Credit';
 import { bytesLabel, dateTimeLabel } from '@/components/format';
+import { canSeeChannel } from '@/lib/access';
 import { archiveStatus } from '@/lib/alerts';
 import { requireViewer } from '@/lib/auth';
 import { sql } from '@/lib/db';
@@ -144,7 +146,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const dbRegion = dbRegionOf(env.databaseUrl);
   const license = await licenseState();
   const members = await memberCount();
-  const teamId = (await getSettings()).slack_team_id ?? '';
+  const appSettings = await getSettings();
+  const teamId = appSettings.slack_team_id ?? '';
+  // お知らせの送り先。見られないチャンネルの名前は出さない（非公開チャンネルの存在が分かるため・spec §6）。
+  // まだ取り込んでいないチャンネルは、公開か非公開か分からないので名前を出さない
+  const alertChannel = !appSettings.alert_webhook_url
+    ? null
+    : !appSettings.alert_channel || !appSettings.alert_channel_id
+      ? '設定済み'
+      : await canSeeChannel(viewer.userId, appSettings.alert_channel_id)
+        ? appSettings.alert_channel
+        : '設定済み（あなたが参加していないチャンネル）';
   const buyUrl = purchaseUrl(teamId, members);
   const day = (d: Date) => d.toISOString().slice(0, 10);
   const incomplete = channels.filter((c) => !c.hidden_at && !c.deleted_at && c.bot_is_member && !c.initial_done).length;
@@ -225,6 +237,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     </>
                   )}
                 </td>
+              </tr>
+              <tr>
+                <th>お知らせの送り先</th>
+                <td>{alertChannel ?? '—'}</td>
               </tr>
               <tr>
                 <th>状態</th>
@@ -348,6 +364,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             あなたが入っていない非公開チャンネルは入りません。
           </p>
         </section>
+
+        <Credit />
       </div>
     </div>
   );

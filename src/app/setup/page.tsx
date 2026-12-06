@@ -77,8 +77,13 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
         {regionWarning}
         <p>Slack アプリができました。次に、ワークスペースにインストールします。</p>
         <p>
-          Slack の承認画面で、<strong>状態の通知を送るチャンネル</strong>を 1 つ選んでください
-          （取り込みが止まったときなどに知らせます。それ以外は何も投稿しません）。
+          次の Slack の画面で、<strong>投稿先のチャンネル</strong>を聞かれます。
+          ChannelLog が止まったとき（エラーや容量の上限など）に、お知らせを送るチャンネルです。
+          めったに届かず、それ以外は何も投稿しません。
+        </p>
+        <p>
+          管理者が見るチャンネルを選んでください。先に「#channellog-お知らせ」のような専用のチャンネルを作っておくと、迷わずに選べます。
+          選んだチャンネルには、確認のメッセージが 1 通届きます。
         </p>
         {errorView}
         <a className="button button-primary" href="/api/setup/install">Slack にインストール</a>

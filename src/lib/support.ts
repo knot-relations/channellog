@@ -5,7 +5,7 @@ import { APP_VERSION } from './version';
 
 // 問い合わせを開発元に送る（docs/product-spec.md §9-5）。お客さんが「送る」を押したときだけ呼ぶ。
 // 送り先は開発元の HP。HP が開発元の問い合わせ用のアドレスにメールする（返信先はお客さん）。
-export const SUPPORT_ENDPOINT = 'https://www.knot-relations.com/api/chat-archive/support';
+export const SUPPORT_ENDPOINT = 'https://www.knot-relations.com/api/channellog/support';
 
 export const SUPPORT_LIMITS = { message: 5000, diagnostics: 60000, email: 200 };
 

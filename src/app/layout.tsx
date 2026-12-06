@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from 'next';
+import { PRODUCT_NAME } from '@/lib/product';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'ChannelLog',
+  title: PRODUCT_NAME,
   robots: { index: false, follow: false },
 };
 

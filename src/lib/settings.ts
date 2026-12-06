@@ -14,6 +14,8 @@ export type SettingKey =
   | 'slack_team_id'
   | 'slack_bot_user_id'
   | 'alert_webhook_url'
+  | 'alert_channel' // お知らせの送り先のチャンネルの名前（#…）。インストールのときに Slack が返す
+  | 'alert_channel_id'
   | 'storage_limit' // ファイルの保存量の上限。無ければ既定（無料プランの上限）。'off' で外す（§7）
   | 'setup_completed_at'
   | 'license_key'
