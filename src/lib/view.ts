@@ -34,7 +34,8 @@ const directory = cache(async () => {
   };
 });
 
-async function resolverFor(viewerId: string): Promise<{ r: Resolver; users: Map<string, UserRow> }> {
+// 書き出し（src/lib/export/export.ts）でも使う
+export async function resolverFor(viewerId: string): Promise<{ r: Resolver; users: Map<string, UserRow> }> {
   const dir = await directory();
   const visible = new Set(await visibleChannelIds(viewerId));
   const emoji = makeEmojiResolver(dir.emoji);

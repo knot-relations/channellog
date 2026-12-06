@@ -11,7 +11,7 @@ import { createAppAction, manualAppAction } from './actions';
 export const dynamic = 'force-dynamic';
 
 const ERRORS: Record<string, string> = {
-  config_token_format: '設定用トークンの形が違います。「xoxe.xoxp-」で始まる方（Access Token）を貼ってください。',
+  config_token_format: '設定用トークンの形が違います。Slack の画面の「Access Token」（xoxe.xoxp- で始まる方）をコピーして貼ってください。',
   slack_unreachable: 'Slack につながりませんでした。少し待ってからやり直してください。',
   manual_format: '入れた値の形が違います。Slack の Basic Information の画面から、そのままコピーしてください。',
   install_cancelled: 'インストールを取り消しました。',
@@ -77,7 +77,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
         {regionWarning}
         <p>Slack アプリができました。次に、ワークスペースにインストールします。</p>
         <p>
-          Slack の承認画面で、<strong>見張りの通知を送るチャンネル</strong>を 1 つ選んでください
+          Slack の承認画面で、<strong>状態の通知を送るチャンネル</strong>を 1 つ選んでください
           （取り込みが止まったときなどに知らせます。それ以外は何も投稿しません）。
         </p>
         {errorView}

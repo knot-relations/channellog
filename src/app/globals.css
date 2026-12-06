@@ -83,6 +83,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .sidebar-inner { display: flex; flex-direction: column; min-height: 100%; padding-bottom: 12px; }
 .ws { padding: 14px 16px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
 .ws-name { color: #fff; font-weight: 700; font-size: 17px; }
+.ws-ext { margin-left: 4px; font-size: 12px; font-weight: 400; opacity: 0.6; }
 .ws-sub { color: var(--side-muted); font-size: 12px; }
 .search-form { padding: 10px 12px; }
 .search-form input {
@@ -237,11 +238,24 @@ details > summary.chan-heading { cursor: pointer; }
 .pager { display: flex; gap: 8px; justify-content: center; padding: 16px; }
 .admin-body { padding: 8px 20px 32px; }
 .admin-body h2 { font-size: 16px; margin: 20px 0 8px; }
+.admin-body h3 { font-size: 14px; margin: 16px 0 6px; }
 .table-wrap { overflow-x: auto; }
 .table { border-collapse: collapse; font-size: 13px; min-width: 100%; }
 .table th, .table td { text-align: left; border-bottom: 1px solid var(--line); padding: 6px 10px; vertical-align: top; }
 .table th { color: var(--muted); font-weight: 600; white-space: nowrap; }
 .table .err { color: var(--danger); }
+/* ボタンのある行で、ほかの列と縦の位置をそろえる */
+.table-middle th, .table-middle td { vertical-align: middle; }
+.table-middle form { margin: 0; }
+/* 項目と値の 2 列の表（ライセンス・状態・容量）。項目の列の幅をそろえる */
+.table-kv { table-layout: fixed; }
+.table-kv th { width: 220px; }
+/* 1 列目を .table-kv の項目の列と同じ幅にして、2 列目の始まりをそろえる */
+.table-first-col { table-layout: fixed; }
+.table-first-col th:first-child { width: 220px; }
+.table-first-col th:nth-child(2) { width: 300px; }
+.table-first-col th:nth-child(3) { width: 80px; }
+.table-first-col td { overflow-wrap: anywhere; }
 .table form { display: inline; margin-right: 6px; }
 .row-hidden td { color: var(--muted); }
 .note { color: var(--muted); font-size: 13px; }

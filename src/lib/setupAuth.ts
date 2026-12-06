@@ -6,6 +6,12 @@ export function looksLikeConfigToken(v: string): boolean {
   return /^xoxe\.xoxp-[A-Za-z0-9-]{10,400}$/.test(v);
 }
 
+// 同じ画面に並んで出る Refresh Token（xoxe-1- で始まる）。間違えて貼られやすいので、これも受け取る。
+// これを tooling.tokens.rotate に渡すと、新しい Access Token がもらえる
+export function looksLikeConfigRefreshToken(v: string): boolean {
+  return /^xoxe-1-[A-Za-z0-9-]{10,400}$/.test(v);
+}
+
 export type ManualApp = { appId: string; clientId: string; clientSecret: string; signingSecret: string };
 
 // 手で作ったアプリの値（Basic Information の画面からコピーしたもの）

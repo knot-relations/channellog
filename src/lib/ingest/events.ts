@@ -146,7 +146,7 @@ export async function processEvent(env: Envelope, ctx: EventContext): Promise<vo
 
     case 'group_left':
     case 'channel_left':
-      // ボットが外された。中身は残し、以降は取り込めないことを見張りで知らせる（§9）
+      // ボットが外された。中身は残し、以降は取り込まない（管理者が意図して外したものなので知らせない）
       await s`update channels set bot_is_member = false, updated_at = now() where channel_id = ${e.channel}`;
       return;
 

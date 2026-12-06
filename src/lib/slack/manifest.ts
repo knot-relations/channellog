@@ -17,7 +17,7 @@ export const BOT_SCOPES = [
   'users:read',
   'emoji:read',
   'team:read',
-  // 見張りの通知だけ
+  // 状態の通知だけ
   'incoming-webhook',
 ] as const;
 
@@ -57,12 +57,12 @@ export function installRedirectUrl(appUrl: string) {
 export function buildManifest(appUrl: string) {
   return {
     display_information: {
-      name: 'アーカイブ',
+      name: 'ChannelLog',
       description: '過去のメッセージとファイルを保存します（読み取り専用）',
       background_color: '#1f3a3d',
     },
     features: {
-      bot_user: { display_name: 'archive-bot', always_online: false },
+      bot_user: { display_name: 'channellog', always_online: false },
     },
     oauth_config: {
       redirect_urls: [loginRedirectUrl(appUrl), installRedirectUrl(appUrl)],

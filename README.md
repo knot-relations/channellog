@@ -1,4 +1,4 @@
-# chat-archive（仮の名前）
+# ChannelLog
 
 Slack の無料プランで見えなくなる過去のメッセージとファイルを自動で取り込み、
 **チーム全員が Slack と同じ権限で**、Slack と同じような画面で読める Web アプリです。
@@ -14,7 +14,7 @@ Slack の無料プランで見えなくなる過去のメッセージとファ�
 2. DB（Neon）とファイル置き場（Blob）が自動で作られる。地域はどちらも **Singapore** を選ぶ
 3. デプロイが終わったら URL を開き、案内に沿って Slack をつなぐ（デプロイから 24 時間以内）
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Frioone-lgtm%2Fchat-archive-dist&project-name=chat-archive&repository-name=chat-archive&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%2C%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Frioone-lgtm%2Fchat-archive-dist&project-name=channellog&repository-name=channellog&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%2C%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
 
 ## 使うには
 

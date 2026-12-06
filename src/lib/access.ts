@@ -32,3 +32,19 @@ export const visibleChannelIds = cache(async (userId: string): Promise<string[]>
 export async function canSeeChannel(userId: string, channelId: string): Promise<boolean> {
   return (await visibleChannelIds(userId)).includes(channelId);
 }
+
+// 書き出し（docs/product-spec.md §10-1）で入れてよいチャンネル。
+// 見られるチャンネルと同じ決まり（公開は全員・非公開はメンバーだけ）だが、**非表示にしたチャンネルも入れる**
+// （終わった話を非表示にしても、過去の記録としては取り出したいため。管理者だけが使う）。
+export async function exportableChannelIds(userId: string): Promise<string[]> {
+  const rows = await sql()<{ channel_id: string }[]>`
+    select c.channel_id
+    from channels c
+    where not c.is_private
+       or exists (
+         select 1 from channel_members m
+         where m.channel_id = c.channel_id and m.user_id = ${userId}
+       )
+  `;
+  return rows.map((r) => r.channel_id);
+}

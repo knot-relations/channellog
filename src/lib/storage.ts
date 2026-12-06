@@ -1,5 +1,5 @@
 import 'server-only';
-import { BlobNotFoundError, del, get, put } from '@vercel/blob';
+import { BlobNotFoundError, del, get, head, put } from '@vercel/blob';
 import { isAllowedPath } from './storagePaths';
 
 // ファイル置き場は Vercel Blob の非公開ストア（docs/product-spec.md §3）。
@@ -58,6 +58,16 @@ export async function openObject(path: string): Promise<StoredObject | null> {
 export async function deleteObject(path: string): Promise<void> {
   if (!isAllowedPath(path)) throw new Error('ファイル置き場に使えないパスです');
   await del(path);
+}
+
+// ファイル置き場が使えるかを確かめる（状態の表示）。無いパスを聞き、「無い」と返れば使える。止められていれば投げる
+export async function probeObject(): Promise<void> {
+  try {
+    await head('diagnostics/probe');
+  } catch (e) {
+    if (e instanceof BlobNotFoundError) return;
+    throw e;
+  }
 }
 
 export { safeFileName } from './safeFileName';

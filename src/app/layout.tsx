@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Slack アーカイブ',
+  title: 'ChannelLog',
   robots: { index: false, follow: false },
 };
 

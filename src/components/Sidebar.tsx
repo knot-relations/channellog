@@ -19,9 +19,10 @@ function ChannelLink({ c, current }: { c: ViewChannel; current?: string }) {
 }
 
 export function Sidebar({
-  workspaceName, channels, viewer,
+  workspaceName, workspaceUrl, channels, viewer,
 }: {
   workspaceName: string;
+  workspaceUrl: string | null;
   channels: ViewChannel[];
   viewer: Viewer;
 }) {
@@ -35,8 +36,14 @@ export function Sidebar({
   return (
     <nav className="sidebar-inner" aria-label="チャンネル">
       <div className="ws">
-        <a href="/" className="ws-name">{workspaceName}</a>
-        <div className="ws-sub">アーカイブ</div>
+        {workspaceUrl ? (
+          <a href={workspaceUrl} className="ws-name" target="_blank" rel="noopener noreferrer" title="Slack で開く">
+            {workspaceName}<span className="ws-ext" aria-label="（Slack で開く）">↗</span>
+          </a>
+        ) : (
+          <a href="/" className="ws-name">{workspaceName}</a>
+        )}
+        <div className="ws-sub">ChannelLog</div>
       </div>
       <form action="/search" className="search-form" role="search">
         <input type="search" name="q" defaultValue={query} key={query} placeholder="検索（in:#ch from:@人 on:2026-01-31）" aria-label="検索" />

@@ -253,7 +253,7 @@ describe('DB に入れる設定の暗号化（product-spec §6）', async () => 
 });
 
 describe('設定の案内画面（product-spec §5）', async () => {
-  const { looksLikeConfigToken, parseManualApp } = await import('../src/lib/setupAuth');
+  const { looksLikeConfigToken, looksLikeConfigRefreshToken, parseManualApp } = await import('../src/lib/setupAuth');
   const { unsignedChallenge } = await import('../src/lib/slack/urlVerification');
   const { buildManifest, BOT_SCOPES, USER_SCOPES } = await import('../src/lib/slack/manifest');
 
@@ -277,6 +277,11 @@ describe('設定の案内画面（product-spec §5）', async () => {
   it('設定用トークンと手で入れる値の形を確かめる', () => {
     expect(looksLikeConfigToken('xoxe.xoxp-1-Mi0yLTEyMzQ1Njc4OTAx')).toBe(true);
     expect(looksLikeConfigToken('xoxe-1-refresh-token-abcdef')).toBe(false); // Refresh Token の方
+    // Refresh Token は別に見分けて、Access Token をもらい直すのに使う
+    // 値は組み立てて作る（本物の鍵に見える文字列を置くと、GitHub の鍵の見張りに止められる）
+    expect(looksLikeConfigRefreshToken(['xoxe', '1', 'x'.repeat(24)].join('-'))).toBe(true);
+    expect(looksLikeConfigRefreshToken('xoxe.xoxp-1-Mi0yLTEyMzQ1Njc4OTAx')).toBe(false);
+    expect(looksLikeConfigRefreshToken('xoxe-1-a b')).toBe(false);
     expect(looksLikeConfigToken('xoxb-123-456')).toBe(false);
     const ok = { appId: 'A0123456789', clientId: '1234567890.1234567890', clientSecret: 'a'.repeat(32), signingSecret: 'b'.repeat(32) };
     expect(parseManualApp(ok)).not.toBeNull();

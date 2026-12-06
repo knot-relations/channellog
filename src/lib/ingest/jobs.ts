@@ -1,5 +1,5 @@
 import 'server-only';
-import { checkAndAlert } from '../alerts';
+import { checkAndAlert, slackAppRemoved } from '../alerts';
 import { sql } from '../db';
 import { runChannelPass, type SyncKind } from './channelSync';
 import { Deadline } from './deadline';
@@ -10,7 +10,7 @@ import { setupState } from '../settings';
 import { canIngest } from '../license';
 
 // 定期実行の本体（docs/spec.md §5-1）。
-//   daily  … ③ 毎日の照合（直近 14 日）＋ 名簿 ＋ 見張り
+//   daily  … ③ 毎日の照合（直近 14 日）＋ 名簿 ＋ 状態の通知
 //   weekly … ④ 週 1 回の照合（60〜85 日目）
 //   initial… ① 初回の取り込みを進めるだけ（管理画面の「続きを進める」）
 // どれも、まだ終わっていない初回の取り込みを先に進める。
@@ -38,8 +38,8 @@ export async function runSync(kind: SyncKind, seconds = RUN_SECONDS): Promise<Ru
   // Slack とつなぐ前（設定の案内画面の途中）は何もしない
   if ((await setupState()) !== 'installed') return { ...summary, finished: true };
 
-  // 試用が終わってキーが無いときは取り込まない（product-spec §9-2）。見張りだけは回す
-  if (!(await canIngest())) {
+  // 試用が終わってキーが無いとき（product-spec §9-2）と、Slack のアプリが外されたときは取り込まない。状態の確かめだけは回す
+  if (!(await canIngest()) || (await slackAppRemoved())) {
     if (kind === 'daily') summary.alerts = await checkAndAlert();
     return { ...summary, finished: true };
   }
@@ -127,7 +127,7 @@ export async function channelStatuses(): Promise<ChannelStatus[]> {
       (select last_success_at from sync_state where channel_id = c.channel_id and kind = 'initial') as initial_done,
       (select last_success_at from sync_state where channel_id = c.channel_id and kind = 'daily') as daily_done,
       (select last_success_at from sync_state where channel_id = c.channel_id and kind = 'weekly') as weekly_done,
-      (select string_agg(kind || ': ' || last_error, ' / ') from sync_state
+      (select string_agg(distinct last_error, ' / ') from sync_state
         where channel_id = c.channel_id and last_error is not null) as last_error
     from channels c
     order by c.is_private, c.name
