@@ -92,6 +92,27 @@ export function licenseStateOf(input: {
   return { kind: 'expired', endedAt: endsAt };
 }
 
-export function ingestionAllowed(state: LicenseState): boolean {
-  return state.kind !== 'expired';
+// 人数の上限（product-spec §9-1）。上限を超えてから SEAT_GRACE_DAYS 日たっても超えたままなら、取り込みを止める
+export const SEAT_GRACE_DAYS = 14;
+
+export type SeatCheck =
+  | { over: false }
+  | { over: true; seats: number; members: number; since: Date; stopsAt: Date; stopped: boolean };
+
+export function seatCheckOf(input: {
+  state: LicenseState;
+  members: number;
+  overSince: string | undefined; // 前に超えていると分かった最初の日時（無ければ今が最初）
+  now: Date;
+}): SeatCheck {
+  const { state, members, now } = input;
+  if (state.kind !== 'licensed' || state.payload.seats === null || members <= state.payload.seats) return { over: false };
+  const prev = input.overSince ? new Date(input.overSince) : null;
+  const since = prev && !Number.isNaN(prev.getTime()) && prev <= now ? prev : now;
+  const stopsAt = new Date(since.getTime() + SEAT_GRACE_DAYS * DAY);
+  return { over: true, seats: state.payload.seats, members, since, stopsAt, stopped: now >= stopsAt };
+}
+
+export function ingestionAllowed(state: LicenseState, seats: SeatCheck = { over: false }): boolean {
+  return state.kind !== 'expired' && !(seats.over && seats.stopped);
 }

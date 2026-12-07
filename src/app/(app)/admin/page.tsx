@@ -14,7 +14,8 @@ import { limitsFor } from '@/lib/capacityRules';
 import { dbProviderOf, dbRegionOf, DB_LABEL, regionLabel } from '@/lib/dbProvider';
 import RegionWarning from '@/components/RegionWarning';
 import { env } from '@/lib/env';
-import { licenseState, memberCount, purchaseUrl, registerLicenseKey } from '@/lib/license';
+import { licenseState, memberCount, purchaseUrl, registerLicenseKey, seatCheck } from '@/lib/license';
+import { SEAT_GRACE_DAYS } from '@/lib/licenseKey';
 import { getSettings, setSettings } from '@/lib/settings';
 import { updateState, workflowSetupUrl } from '@/lib/updates';
 import { APP_VERSION } from '@/lib/version';
@@ -160,6 +161,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         : '設定済み（あなたが参加していないチャンネル）';
   const [ws] = await sql()<{ name: string }[]>`select name from workspace`;
   const buyUrl = purchaseUrl(teamId, members, ws?.name);
+  const seats = await seatCheck(license);
+  const upgradeUrl = license.kind === 'licensed' && license.payload.seats !== null
+    ? purchaseUrl(teamId, members, ws?.name, appSettings.license_key)
+    : null;
   const day = (d: Date) => d.toISOString().slice(0, 10);
   const incomplete = channels.filter((c) => !c.hidden_at && !c.deleted_at && c.bot_is_member && !c.initial_done).length;
  
@@ -182,7 +187,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <th>人数</th>
                   <td>
                     {members} 人 ／ {license.payload.seats === null ? '上限なし' : `${license.payload.seats} 人まで`}
-                    {license.payload.seats !== null && members > license.payload.seats && '（超えています。取り込みは続けます）'}
                   </td>
                 </tr>
               </tbody>
@@ -198,6 +202,34 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               取り込んだものは、そのまま読めます。購入してキーを入れると、止まっていたあいだの分も取り込み直します
               （Slack の無料プランで見えている 90 日以内のものは失われません）。
             </p>
+          )}
+          {seats.over && (
+            <p className="notice" role="status">
+              {seats.stopped
+                ? <>人数（{seats.members} 人）がライセンスの上限（{seats.seats} 人）を {SEAT_GRACE_DAYS} 日間超えたため、新しいメッセージの取り込みを止めています。
+                  取り込んだものは、そのまま読めます。上の段階に切り替えるか人数を減らすと、止まっていたあいだの分も取り込み直します。</>
+                : <>人数（{seats.members} 人）がライセンスの上限（{seats.seats} 人）を超えています。
+                  {day(seats.stopsAt)} までに上の段階に切り替えるか人数を減らさないと、新しいメッセージの取り込みが止まります。</>}
+            </p>
+          )}
+          {upgradeUrl && (
+            <>
+              <p>
+                <a className={`button${seats.over ? ' button-primary' : ''}`} href={upgradeUrl} target="_blank" rel="noopener noreferrer">上の段階に切り替える</a>
+              </p>
+              <p className="setup-note">
+                今の段階との差額で切り替えられます。購入ページには、このワークスペースの ID・名前・人数と、今のライセンスキーを渡します。
+                新しいキーがメールで届きます。下に貼ってください。
+              </p>
+              <form action={registerKey} className="setup-form">
+                <label>
+                  新しいライセンスキー
+                  <input name="license_key" required autoComplete="off" spellCheck={false}
+                    defaultValue={typeof keyFromPurchase === 'string' ? keyFromPurchase.slice(0, 2000) : undefined} />
+                </label>
+                <button type="submit" className="button">キーを入れる</button>
+              </form>
+            </>
           )}
           {license.kind !== 'licensed' && (
             <>

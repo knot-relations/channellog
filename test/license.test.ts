@@ -2,7 +2,7 @@ import { createPublicKey, generateKeyPairSync, sign } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { APP_MAJOR, checkLicenseKey, LICENSE_PUBLIC_KEY_PEM, ingestionAllowed, licenseStateOf, TRIAL_DAYS } from '../src/lib/licenseKey';
+import { APP_MAJOR, checkLicenseKey, LICENSE_PUBLIC_KEY_PEM, ingestionAllowed, licenseStateOf, SEAT_GRACE_DAYS, seatCheckOf, TRIAL_DAYS } from '../src/lib/licenseKey';
 
 // テストのためだけの鍵の組（毎回作る。本物の秘密鍵はリポジトリに置かない）
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -97,5 +97,37 @@ describe('秘密鍵をリポジトリに置かない', () => {
     };
     walk(root);
     expect(hits).toEqual([]);
+  });
+});
+
+describe('人数の上限（product-spec §9-1）', () => {
+  const now = new Date('2027-03-01T00:00:00Z');
+  const licensed = (seats: number | null) => ({ kind: 'licensed' as const, payload: { team: TEAM, seats, major: APP_MAJOR, iat: 1 } });
+  it('上限以内・上限なし・試用中は超えていない', () => {
+    expect(seatCheckOf({ state: licensed(10), members: 10, overSince: undefined, now })).toEqual({ over: false });
+    expect(seatCheckOf({ state: licensed(null), members: 999, overSince: undefined, now })).toEqual({ over: false });
+    const trial = { kind: 'trial' as const, endsAt: now, daysLeft: 3 };
+    expect(seatCheckOf({ state: trial, members: 999, overSince: undefined, now })).toEqual({ over: false });
+  });
+  it('超えた日から猶予のあいだは取り込みを続け、過ぎたら止める', () => {
+    const first = seatCheckOf({ state: licensed(10), members: 11, overSince: undefined, now });
+    expect(first).toMatchObject({ over: true, seats: 10, members: 11, stopped: false });
+    expect(ingestionAllowed(licensed(10), first)).toBe(true);
+    const since = new Date(now.getTime() - (SEAT_GRACE_DAYS - 0.5) * DAY).toISOString();
+    expect(seatCheckOf({ state: licensed(10), members: 11, overSince: since, now })).toMatchObject({ stopped: false });
+    const old = new Date(now.getTime() - SEAT_GRACE_DAYS * DAY).toISOString();
+    const late = seatCheckOf({ state: licensed(10), members: 11, overSince: old, now });
+    expect(late).toMatchObject({ over: true, stopped: true });
+    expect(ingestionAllowed(licensed(10), late)).toBe(false);
+  });
+  it('人数が戻るか上の段階のキーなら解ける', () => {
+    const old = new Date(now.getTime() - 30 * DAY).toISOString();
+    expect(seatCheckOf({ state: licensed(10), members: 9, overSince: old, now })).toEqual({ over: false });
+    expect(seatCheckOf({ state: licensed(50), members: 11, overSince: old, now })).toEqual({ over: false });
+  });
+  it('覚えた日時がおかしいときは今日を最初の日とする', () => {
+    for (const bad of ['x', new Date(now.getTime() + DAY).toISOString()]) {
+      expect(seatCheckOf({ state: licensed(10), members: 11, overSince: bad, now })).toMatchObject({ stopped: false, since: now });
+    }
   });
 });

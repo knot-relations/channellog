@@ -7,7 +7,7 @@ import { syncAllMembers, syncChannels, syncEmoji, syncUsers, syncWorkspace } fro
 import { processInbox } from './events';
 import { storePendingFiles } from './files';
 import { setupState } from '../settings';
-import { canIngest } from '../license';
+import { canIngest, licenseState, refreshSeats } from '../license';
 
 // 定期実行の本体（docs/spec.md §5-1）。
 //   daily  … ③ 毎日の照合（直近 14 日）＋ 名簿 ＋ 状態の通知
@@ -38,9 +38,19 @@ export async function runSync(kind: SyncKind, seconds = RUN_SECONDS): Promise<Ru
   // Slack とつなぐ前（設定の案内画面の途中）は何もしない
   if ((await setupState()) !== 'installed') return { ...summary, finished: true };
 
-  // 試用が終わってキーが無いとき（product-spec §9-2）と、Slack のアプリが外されたときは取り込まない。状態の確かめだけは回す
+  // 人数の上限（product-spec §9-1）。超えた日を覚える
+  if (kind === 'daily') await refreshSeats();
+
+  // 試用が終わってキーが無いとき（product-spec §9-2）・人数の超過で止めたとき・Slack のアプリが外されたときは取り込まない。
+  // 状態の確かめだけは回す。人数の超過で止めているときは、人を減らせば戻るよう名簿だけは読み直す
   if (!(await canIngest()) || (await slackAppRemoved())) {
-    if (kind === 'daily') summary.alerts = await checkAndAlert();
+    if (kind === 'daily') {
+      if ((await licenseState()).kind === 'licensed' && !(await slackAppRemoved())) {
+        await syncUsers(deadline);
+        await refreshSeats();
+      }
+      summary.alerts = await checkAndAlert();
+    }
     return { ...summary, finished: true };
   }
 

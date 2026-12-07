@@ -19,6 +19,7 @@ export type SettingKey =
   | 'storage_limit' // ファイルの保存量の上限。無ければ既定（無料プランの上限）。'off' で外す（§7）
   | 'setup_completed_at'
   | 'license_key'
+  | 'seats_over_since' // 人数がライセンスの上限を超えた最初の日時（ISO）。超えていなければ空（§9-1）
   | 'update_workflow'; // ライセンスキー（§9-2）。管理画面で管理者が入れる
 
 export type Settings = Partial<Record<SettingKey, string>>;

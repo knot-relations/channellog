@@ -7,8 +7,8 @@ import { SlackApiError, slackCall } from './slack/api';
 import { currentLimits } from './capacity';
 import { BlobStoreSuspendedError } from '@vercel/blob';
 import { probeObject } from './storage';
-import { licenseState, memberCount } from './license';
-import { TRIAL_WARN_DAYS } from './licenseKey';
+import { licenseState, seatCheck } from './license';
+import { SEAT_GRACE_DAYS, TRIAL_WARN_DAYS } from './licenseKey';
 import { UPDATE_STALE_DAYS, updateState } from './updates';
 
 // 状態（docs/spec.md §9。画面では「状態」と呼ぶ）。黙って止まるのがいちばん怖い。
@@ -86,31 +86,35 @@ export async function archiveStatus(): Promise<ArchiveStatus> {
     };
   }
 
-  // ライセンス（product-spec §9-2）。止まっているあいだは、チャンネルごとの「取り込めていない」は出さない
+  // ライセンス（product-spec §9-1・§9-2）。止まっているあいだは、チャンネルごとの「取り込めていない」は出さない
   const license = await licenseState();
-  const stopped = license.kind === 'expired';
+  const seats = await seatCheck(license);
   const day = (d: Date) => d.toISOString().slice(0, 10);
   const stop: Stop | null = license.kind === 'expired'
     ? {
       reason: 'license',
       message: `試用期間が ${day(license.endedAt)} に終了しました。購入すると再開します`,
     }
-    : null;
+    : seats.over && seats.stopped
+      ? {
+        reason: 'license',
+        message: `人数（${seats.members} 人）がライセンスの上限（${seats.seats} 人）を ${SEAT_GRACE_DAYS} 日間超えたため、新しいメッセージの取り込みを止めています。上の段階に切り替えるか、人数を減らすと再開します`,
+      }
+      : null;
+  const stopped = stop !== null;
   if (license.kind === 'trial' && license.daysLeft <= TRIAL_WARN_DAYS) {
     problems.push({
       key: 'license:ending', once: true,
       message: `試用期間はあと ${license.daysLeft} 日です（${day(license.endsAt)} まで）`,
     });
   }
-  if (stop) notify.push({ key: 'license:stopped', once: true, message: stop.message });
-  if (license.kind === 'licensed' && license.payload.seats !== null) {
-    const members = await memberCount();
-    if (members > license.payload.seats) {
-      problems.push({
-        key: 'license:seats',
-        message: `人数（${members} 人）がライセンスの上限（${license.payload.seats} 人）を超えています`,
-      });
-    }
+  if (stop && license.kind === 'expired') notify.push({ key: 'license:stopped', once: true, message: stop.message });
+  if (stop && license.kind !== 'expired') notify.push({ key: 'license:seats_stopped', once: true, message: stop.message });
+  if (seats.over && !seats.stopped) {
+    problems.push({
+      key: 'license:seats',
+      message: `人数（${seats.members} 人）がライセンスの上限（${seats.seats} 人）を超えています。${day(seats.stopsAt)} までに上の段階に切り替えるか人数を減らさないと、新しいメッセージの取り込みが止まります`,
+    });
   }
 
   // 取り込み（初回か毎日の照合）が 2 日以上成功していないチャンネル
