@@ -393,6 +393,7 @@ describe('作り手の表示', () => {
     expect(credit).toContain('本製品は Slack の公式製品ではありません');
     expect(read('src/app/login/page.tsx')).toContain('<Credit />');
     expect(read('src/app/(app)/admin/page.tsx')).toContain('<Credit />');
+    expect(read('src/app/(app)/admin/support/page.tsx')).toContain('<Credit />');
   });
   it('購入と問い合わせは、HP の新しいアドレスへ', async () => {
     expect(read('src/lib/license.ts')).toContain("'https://www.knot-relations.com/channellog/buy'");

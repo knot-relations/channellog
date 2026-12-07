@@ -2,6 +2,12 @@
   "schema": 1,
   "releases": [
     {
+      "version": "0.6.9",
+      "major": 1,
+      "date": "2026-12-07",
+      "notes": "サポートの画面にも作り手と Slack の商標の断りを出した"
+    },
+    {
       "version": "0.6.8",
       "major": 1,
       "date": "2026-12-07",

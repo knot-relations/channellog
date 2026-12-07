@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
+import { Credit } from '@/components/Credit';
 import { requireViewer } from '@/lib/auth';
 import { diagnosticsText, selfTest, type CheckStatus } from '@/lib/diagnostics';
 import { getSettings } from '@/lib/settings';
@@ -44,6 +45,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
         <Suspense fallback={<SupportLoading />}>
           <SupportBody />
         </Suspense>
+        <Credit />
       </div>
     </div>
   );
