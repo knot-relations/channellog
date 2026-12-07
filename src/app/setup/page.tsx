@@ -77,8 +77,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
         {regionWarning}
         <p>Slack アプリができました。次に、ワークスペースにインストールします。</p>
         <p>
-          次の Slack の画面で、ChannelLog の動作状態（エラーや容量の上限など）を通知するためのチャンネル（Webhook 用のチャンネル）を聞かれます。
-          管理者が閲覧できるチャンネルを選択し、<strong>許可する</strong>を押してください。
+          次の Slack の画面で、エラーや容量の上限など ChannelLog の動作状態を通知するためのチャンネル（Webhook 用のチャンネル）を選択し、<strong>許可する</strong>を押してください。
         </p>
         {errorView}
         <a className="button button-primary" href="/api/setup/install">Slack にインストール</a>
