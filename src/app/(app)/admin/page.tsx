@@ -233,8 +233,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <a className="button button-primary" href={buyUrl} target="_blank" rel="noopener noreferrer">購入する</a>
               </p>
               <p className="setup-note">
-                購入ページには、このワークスペースの ID・名前と人数（{members} 人）だけを渡します。メッセージなどの中身は渡しません。
-                購入するとキーがメールで届きます。下に貼ってください。
+                上記ボタンからライセンスキーを購入できます。購入後に発行されるライセンスキーを下に貼ってください。
               </p>
               <form action={registerKey} className="setup-form">
                 <label>
