@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { TERMS_PAGE } from '@/lib/product';
 import { Credit } from '@/components/Credit';
 import { bytesLabel, dateTimeLabel } from '@/components/format';
 import { canSeeChannel } from '@/lib/access';
@@ -216,6 +217,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               </p>
               <p className="setup-note">
                 今のライセンスとの差額で、人数の上限なしのライセンスを購入できます。購入後に発行されるライセンスキーを下に貼ってください。
+                購入の前に<a href={TERMS_PAGE} target="_blank" rel="noopener noreferrer">利用規約</a>をご確認ください。
               </p>
               <form action={registerKey} className="setup-form">
                 <label>
@@ -234,6 +236,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               </p>
               <p className="setup-note">
                 上記ボタンからライセンスキーを購入できます。購入後に発行されるライセンスキーを下に貼ってください。
+                購入の前に<a href={TERMS_PAGE} target="_blank" rel="noopener noreferrer">利用規約</a>をご確認ください。
               </p>
               <form action={registerKey} className="setup-form">
                 <label>

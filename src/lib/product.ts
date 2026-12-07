@@ -2,3 +2,4 @@
 export const PRODUCT_NAME = 'ChannelLog';
 export const VENDOR_NAME = '株式会社Knot Relations';
 export const PRODUCT_PAGE = 'https://www.knot-relations.com/channellog';
+export const TERMS_PAGE = 'https://www.knot-relations.com/channellog/terms';
