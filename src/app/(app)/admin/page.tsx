@@ -184,7 +184,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <table className="table table-kv">
               <tbody>
                 <tr><th>状態</th><td>購入済み</td></tr>
-                <tr><th>段階</th><td>{license.payload.seats === null ? '人数の上限なし' : `${license.payload.seats} 人以下`}</td></tr>
+                <tr><th>人数の上限</th><td>{license.payload.seats === null ? 'なし' : `${license.payload.seats} 人`}</td></tr>
                 <tr><th>今の人数</th><td>{members} 人（ボットと無効になった人を除く）</td></tr>
               </tbody>
             </table>
@@ -204,18 +204,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <p className="notice" role="status">
               {seats.stopped
                 ? <>人数（{seats.members} 人）がライセンスの上限（{seats.seats} 人）を {SEAT_GRACE_DAYS} 日間超えたため、新しいメッセージの取り込みを止めています。
-                  取り込んだものは、そのまま読めます。上の段階に切り替えるか人数を減らすと、止まっていたあいだの分も取り込み直します。</>
+                  取り込んだものは、そのまま読めます。人数の上限なしを購入するか人数を減らすと、止まっていたあいだの分も取り込み直します。</>
                 : <>人数（{seats.members} 人）がライセンスの上限（{seats.seats} 人）を超えています。
-                  {day(seats.stopsAt)} までに上の段階に切り替えるか人数を減らさないと、新しいメッセージの取り込みが止まります。</>}
+                  {day(seats.stopsAt)} までに人数の上限なしを購入するか人数を減らさないと、新しいメッセージの取り込みが止まります。</>}
             </p>
           )}
           {upgradeUrl && (
             <>
               <p>
-                <a className={`button${seats.over ? ' button-primary' : ''}`} href={upgradeUrl} target="_blank" rel="noopener noreferrer">上の段階に切り替える</a>
+                <a className={`button${seats.over ? ' button-primary' : ''}`} href={upgradeUrl} target="_blank" rel="noopener noreferrer">人数の上限なしを購入する</a>
               </p>
               <p className="setup-note">
-                今の段階との差額で切り替えられます。購入ページには、このワークスペースの ID・名前・人数と、今のライセンスキーを渡します。
+                今のライセンスとの差額で、人数の上限なしのライセンスを購入できます。購入ページには、このワークスペースの ID・名前・人数と、今のライセンスキーを渡します。
                 新しいキーがメールで届きます。下に貼ってください。
               </p>
               <form action={registerKey} className="setup-form">

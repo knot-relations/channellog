@@ -98,7 +98,7 @@ export async function archiveStatus(): Promise<ArchiveStatus> {
     : seats.over && seats.stopped
       ? {
         reason: 'license',
-        message: `人数（${seats.members} 人）がライセンスの上限（${seats.seats} 人）を ${SEAT_GRACE_DAYS} 日間超えたため、新しいメッセージの取り込みを止めています。上の段階に切り替えるか、人数を減らすと再開します`,
+        message: `人数（${seats.members} 人）がライセンスの上限（${seats.seats} 人）を ${SEAT_GRACE_DAYS} 日間超えたため、新しいメッセージの取り込みを止めています。人数の上限なしを購入するか、人数を減らすと再開します`,
       }
       : null;
   const stopped = stop !== null;
@@ -113,7 +113,7 @@ export async function archiveStatus(): Promise<ArchiveStatus> {
   if (seats.over && !seats.stopped) {
     problems.push({
       key: 'license:seats',
-      message: `人数（${seats.members} 人）がライセンスの上限（${seats.seats} 人）を超えています。${day(seats.stopsAt)} までに上の段階に切り替えるか人数を減らさないと、新しいメッセージの取り込みが止まります`,
+      message: `人数（${seats.members} 人）がライセンスの上限（${seats.seats} 人）を超えています。${day(seats.stopsAt)} までに人数の上限なしを購入するか人数を減らさないと、新しいメッセージの取り込みが止まります`,
     });
   }
 
