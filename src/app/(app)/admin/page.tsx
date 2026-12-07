@@ -215,8 +215,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <a className={`button${seats.over ? ' button-primary' : ''}`} href={upgradeUrl} target="_blank" rel="noopener noreferrer">人数の上限なしを購入する</a>
               </p>
               <p className="setup-note">
-                今のライセンスとの差額で、人数の上限なしのライセンスを購入できます。購入ページには、このワークスペースの ID・名前・人数と、今のライセンスキーを渡します。
-                新しいキーがメールで届きます。下に貼ってください。
+                今のライセンスとの差額で、人数の上限なしのライセンスを購入できます。購入後に発行されるライセンスキーを下に貼ってください。
               </p>
               <form action={registerKey} className="setup-form">
                 <label>
