@@ -27,7 +27,7 @@ export const UPDATE_WORKFLOW_YML = [
   "jobs:",
   "  update:",
   "    # 配布元のリポジトリそのものでは動かさない",
-  "    if: github.repository != 'rioone-lgtm/chat-archive-dist'",
+  "    if: github.repository != 'knot-relations/channellog'",
   "    runs-on: ubuntu-latest",
   "    timeout-minutes: 10",
   "    steps:",

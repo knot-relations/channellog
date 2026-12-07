@@ -30,7 +30,7 @@ describe('scripts/update.mjs（お客さんのリポジトリで動く更新）'
     expect(pickUpdate(r, '0.4.0', 1)).toBeNull();
     expect(pickUpdate({}, '0.4.0', 1)).toBeNull();
     expect(pickUpdate(null, '0.4.0', 1)).toBeNull();
-    expect(TARBALL_URL).toBe('https://codeload.github.com/rioone-lgtm/chat-archive-dist/tar.gz/refs/heads/main');
+    expect(TARBALL_URL).toBe('https://codeload.github.com/knot-relations/channellog/tar.gz/refs/heads/main');
   });
 
   it('取ってきた中身は、release.json に載っていて、今より新しく、同じ大きな版のときだけ入れる', () => {
@@ -101,7 +101,7 @@ describe('更新のワークフロー（src/lib/updateWorkflow.ts）', () => {
   });
 
   it('配布元のリポジトリそのものでは動かさない', () => {
-    expect(yml).toContain("if: github.repository != 'rioone-lgtm/chat-archive-dist'");
+    expect(yml).toContain("if: github.repository != 'knot-relations/channellog'");
   });
 });
 

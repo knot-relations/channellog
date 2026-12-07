@@ -6,7 +6,7 @@ import { APP_VERSION } from './version';
 // 自動の更新の様子（docs/product-spec.md §8-2）。更新そのものはお客さんのリポジトリの GitHub Actions が行う。
 // アプリは配布用の公開リポジトリの release.json を読むだけ（当方には何も送らない）。
 
-const RELEASE_JSON_URL = 'https://raw.githubusercontent.com/rioone-lgtm/chat-archive-dist/main/release.json';
+const RELEASE_JSON_URL = 'https://raw.githubusercontent.com/knot-relations/channellog/main/release.json';
 export const UPDATE_STALE_DAYS = 14;
 
 export type Release = { version: string; major: number; date: string; notes: string };

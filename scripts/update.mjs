@@ -15,7 +15,7 @@ import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, readdirS
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-export const DIST = 'rioone-lgtm/chat-archive-dist';
+export const DIST = 'knot-relations/channellog';
 export const RELEASE_JSON_URL = `https://raw.githubusercontent.com/${DIST}/main/release.json`;
 export const TARBALL_URL = `https://codeload.github.com/${DIST}/tar.gz/refs/heads/main`;
 
