@@ -1,5 +1,7 @@
 'use client';
-// 鍵（トークン）の入力欄。貼った値を確かめられるよう、欄の右端の目のボタンで見せられる。最初は隠しておく
+// 鍵（トークン）の入力欄。貼った値を確かめられるよう、欄の右端の目のボタンで見せられる。最初は隠しておく。
+// type="password" にするとブラウザがパスワードとして保存しようとするので、普通の文字の欄にして CSS で伏せる
+// （-webkit-text-security。効かないブラウザでは伏せずに見えるだけ）
 import { useState } from 'react';
 
 export function SecretInput({ name, required }: { name: string; required?: boolean }) {
@@ -7,10 +9,13 @@ export function SecretInput({ name, required }: { name: string; required?: boole
   return (
     <span className="secret-input">
       <input
-        type={shown ? 'text' : 'password'}
+        type="text"
+        className={shown ? undefined : 'secret-input-masked'}
         name={name}
         required={required}
         autoComplete="off"
+        data-1p-ignore
+        data-lpignore="true"
         autoCapitalize="off"
         spellCheck={false}
       />

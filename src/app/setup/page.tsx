@@ -25,6 +25,7 @@ const SLACK_ERRORS: Record<string, string> = {
   invalid_auth: '設定用トークンが正しくありません。',
   not_authed: '設定用トークンが正しくありません。',
   token_expired: '設定用トークンの期限（12 時間）が切れています。作り直してください。',
+  invalid_refresh_token: 'この Refresh Token はすでに使われています（Refresh Token は 1 回しか使えません）。api.slack.com/apps を開き直して表示を新しくしてから、もう一度コピーして貼ってください。',
   invalid_manifest: 'Slack がアプリの設定を受け付けませんでした。この画面の URL が Slack から開けるか（Vercel の保護がかかっていないか）確かめてください。',
   ratelimited: 'Slack が混み合っています。少し待ってからやり直してください。',
 };

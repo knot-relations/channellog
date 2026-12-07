@@ -304,6 +304,7 @@ details > summary.chan-heading { cursor: pointer; }
 .support-message { font: inherit; padding: 8px 10px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: var(--bg); color: inherit; width: 100%; }
 .secret-input { position: relative; display: block; }
 .secret-input input { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: 8px 40px 8px 10px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: var(--bg); color: inherit; }
+.secret-input-masked { -webkit-text-security: disc; }
 .secret-input-toggle { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: 32px; height: 32px; padding: 0; margin: 0; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .secret-input-toggle:hover, .secret-input-toggle[aria-pressed="true"] { color: inherit; }
 .setup-form input[type="email"] { font: inherit; padding: 8px 10px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: var(--bg); color: inherit; }
