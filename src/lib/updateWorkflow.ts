@@ -10,7 +10,7 @@ export const UPDATE_WORKFLOW_YML = [
   "# 手順は scripts/update.mjs にあります。このファイルは更新で書き換わらないので、変えないでください。",
   "# （アプリの管理画面の「自動の更新を有効にする」から入れたファイルです）",
   "# 今すぐ更新したいときは、GitHub のこの画面の「Run workflow」を押してください。",
-  "name: 更新",
+  "name: Update ChannelLog",
   "",
   "on:",
   "  schedule:",

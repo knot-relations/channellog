@@ -67,13 +67,15 @@ export async function memberCount(): Promise<number> {
   return r?.n ?? 0;
 }
 
-// キーを確かめて入れる。正しければ、止まっていたあいだの分を取り込み直すため、全チャンネルの初回の取り込みをやり直す
-export async function registerLicenseKey(key: string): Promise<KeyCheck> {
+// キーを確かめて入れる。取り込みが止まっていたなら（試用の終わり・人数の超過）、止まっていたあいだの分を取り込み直すため、
+// 全チャンネルの初回の取り込みをやり直す（resumed）。動いていたなら、し直すものは無い
+export async function registerLicenseKey(key: string): Promise<KeyCheck & { resumed?: boolean }> {
   const s = await getSettings({ fresh: true });
   const check = checkLicenseKey(key, s.slack_team_id ?? '');
   if (!check.ok) return check;
+  const wasStopped = !(await canIngest());
   await setSettings({ license_key: key.trim() });
   await refreshSeats(); // 上の段階のキーなら、人数の超過が解ける
-  await sql()`delete from sync_state where kind = 'initial'`;
-  return check;
+  if (wasStopped) await sql()`delete from sync_state where kind = 'initial'`;
+  return { ...check, resumed: wasStopped };
 }

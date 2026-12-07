@@ -106,6 +106,7 @@ async function registerKey(form: FormData) {
   const key = String(form.get('license_key') ?? '');
   const r = await registerLicenseKey(key);
   if (!r.ok) redirect(`/admin?ran=${encodeURIComponent(KEY_FAILURE[r.reason])}`);
+  if (!r.resumed) redirect(`/admin?ran=${encodeURIComponent('キーを入れました。')}`);
   scheduleContinue(1, 'initial');
   redirect(`/admin?ran=${encodeURIComponent('キーを入れました。取り込みを再開し、止まっていたあいだの分も取り込み直します。')}`);
 }
@@ -183,12 +184,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <table className="table table-kv">
               <tbody>
                 <tr><th>状態</th><td>購入済み</td></tr>
-                <tr>
-                  <th>人数</th>
-                  <td>
-                    {members} 人 ／ {license.payload.seats === null ? '上限なし' : `${license.payload.seats} 人まで`}
-                  </td>
-                </tr>
+                <tr><th>段階</th><td>{license.payload.seats === null ? '人数の上限なし' : `${license.payload.seats} 人以下`}</td></tr>
+                <tr><th>今の人数</th><td>{members} 人（ボットと無効になった人を除く）</td></tr>
               </tbody>
             </table>
           ) : license.kind === 'trial' ? (
