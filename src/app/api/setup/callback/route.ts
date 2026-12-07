@@ -84,12 +84,16 @@ export async function GET(req: Request) {
 }
 
 async function sendWelcome(webhookUrl: string) {
+  // 後半は、管理者がそのままメンバーに転送できる形にする（引用の部分）
   const text = [
     `:wave: *${PRODUCT_NAME} のお知らせは、このチャンネルに届きます*`,
-    '取り込みが止まったときや、容量の上限で保存できなくなったときなどにだけ送ります。それ以外は何も投稿しません。',
-    `${PRODUCT_NAME}: ${env.appUrl}`,
-    `管理画面: ${env.appUrl}/admin`,
-    `メンバーには ${PRODUCT_NAME} のアドレスを伝えてください。`,
+    '取り込みが止まったときや、容量の上限で保存できなくなった場合に通知されます。',
+    '',
+    `> *${PRODUCT_NAME} で Slack の過去ログを読めます*`,
+    `> ${env.appUrl}`,
+    '> Slack のアカウントでログインしてください。',
+    `> 非公開チャンネルは、${PRODUCT_NAME} を追加したチャンネルだけが保存されます。`,
+    `> 追加するには、そのチャンネルを開き、メッセージの欄に \`/invite @${PRODUCT_NAME}\` と入力して送信してください（チャンネルのメンバーなら誰でも追加できます）。`,
   ].join('\n');
   try {
     await fetch(webhookUrl, {
