@@ -77,13 +77,8 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
         {regionWarning}
         <p>Slack アプリができました。次に、ワークスペースにインストールします。</p>
         <p>
-          次の Slack の画面で、<strong>投稿先のチャンネル</strong>を聞かれます。
-          ChannelLog が止まったとき（エラーや容量の上限など）に、お知らせを送るチャンネルです。
-          めったに届かず、それ以外は何も投稿しません。
-        </p>
-        <p>
-          管理者が見るチャンネルを選んでください。先に「#channellog-お知らせ」のような専用のチャンネルを作っておくと、迷わずに選べます。
-          選んだチャンネルには、確認のメッセージが 1 通届きます。
+          次の Slack の画面で、ChannelLog の動作状態（エラーや容量の上限など）を通知するためのチャンネル（Webhook 用のチャンネル）を聞かれます。
+          管理者が閲覧できるチャンネルを選択し、<strong>許可する</strong>を押してください。
         </p>
         {errorView}
         <a className="button button-primary" href="/api/setup/install">Slack にインストール</a>
@@ -95,20 +90,19 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   return (
     <Card title="1/2 Slack アプリを作る">
       {regionWarning}
-      <p>このアーカイブ専用の Slack アプリを、ワークスペースに自動で作ります。</p>
+      <p>ChannelLog 専用の Slack アプリを、ワークスペースに自動で作ります。</p>
       <ol className="setup-steps">
         <li>
           <a href="https://api.slack.com/apps" target="_blank" rel="noreferrer">api.slack.com/apps</a> を開き、
           Slack のワークスペースの管理者のアカウントでログインする
         </li>
-        <li>下のほうの「Your App Configuration Tokens」で <strong>Generate Token</strong> を押し、このワークスペースを選ぶ</li>
-        <li>できた <strong>Access Token</strong>（<code>xoxe.xoxp-</code> で始まる方）をコピーして、下に貼る</li>
+        <li>下のほうの「Your App Configuration Tokens」で <strong>Generate Token</strong> を押し、過去ログを保存するワークスペースを選ぶ</li>
+        <li>作成された <strong>Access Token</strong> もしくは <strong>Refresh Token</strong> をコピーして下にペーストする</li>
       </ol>
-      <p className="setup-note">トークンはアプリを作るのに 1 回使うだけで、保存しません（12 時間で自動で切れます）。</p>
       {sp.manual ? null : errorView}
       <form action={createAppAction} className="setup-form">
         <label>
-          設定用トークン（Access Token）
+          設定用トークン（Access Token / Refresh Token）
           <input type="password" name="config_token" required autoComplete="off" spellCheck={false} />
         </label>
         <button className="button button-primary" type="submit">Slack アプリを作る</button>

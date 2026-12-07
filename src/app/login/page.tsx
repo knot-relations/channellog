@@ -24,7 +24,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <div className="login">
       <div className="login-card">
         <h1>{PRODUCT_NAME}</h1>
-        <p>ワークスペースの過去のメッセージとファイルを読めます。Slack のアカウントでログインしてください。</p>
         {error && <p className="login-error" role="alert">{ERRORS[error] ?? 'ログインできませんでした。'}</p>}
         <a className="button button-primary" href="/api/auth/login">Slack でログイン</a>
       </div>
