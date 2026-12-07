@@ -7,14 +7,17 @@ import { getSettings, setSettings } from './settings';
 // ライセンスの状態（docs/product-spec.md §9-2）。決まりは licenseKey.ts。
 
 /**
- * 当方の購入ページ。ワークスペースの ID・人数・このアプリの URL を付けて開く（お客さんは打たない）。
+ * 当方の購入ページ。ワークスペースの ID・名前・人数・このアプリの URL を付けて開く（お客さんは打たない）。
+ * 名前は購入ページで取り違えを防ぐために見せるだけ（購入ページは保存も Stripe への受け渡しもしない）。
  * 支払いが済むと、購入ページがこのアプリの管理画面を ?license_key=… 付きで開き、キーの欄が埋まる
  */
 export const PURCHASE_PAGE = 'https://www.knot-relations.com/channellog/buy';
 
-export function purchaseUrl(teamId: string, members: number): string {
+export function purchaseUrl(teamId: string, members: number, teamName?: string | null): string {
   const u = new URL(PURCHASE_PAGE);
   u.searchParams.set('team', teamId);
+  const name = (teamName ?? '').trim().slice(0, 80);
+  if (name) u.searchParams.set('name', name);
   u.searchParams.set('members', String(members));
   u.searchParams.set('back', new URL(env.appUrl).origin);
   return u.toString();

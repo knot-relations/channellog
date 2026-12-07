@@ -158,7 +158,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       : await canSeeChannel(viewer.userId, appSettings.alert_channel_id)
         ? appSettings.alert_channel
         : '設定済み（あなたが参加していないチャンネル）';
-  const buyUrl = purchaseUrl(teamId, members);
+  const [ws] = await sql()<{ name: string }[]>`select name from workspace`;
+  const buyUrl = purchaseUrl(teamId, members, ws?.name);
   const day = (d: Date) => d.toISOString().slice(0, 10);
   const incomplete = channels.filter((c) => !c.hidden_at && !c.deleted_at && c.bot_is_member && !c.initial_done).length;
  
@@ -204,7 +205,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <a className="button button-primary" href={buyUrl} target="_blank" rel="noopener noreferrer">購入する</a>
               </p>
               <p className="setup-note">
-                購入ページには、このワークスペースの ID と人数（{members} 人）だけを渡します。メッセージなどの中身は渡しません。
+                購入ページには、このワークスペースの ID・名前と人数（{members} 人）だけを渡します。メッセージなどの中身は渡しません。
                 購入するとキーがメールで届きます。下に貼ってください。
               </p>
               <form action={registerKey} className="setup-form">
