@@ -87,7 +87,9 @@ async function sendWelcome(webhookUrl: string) {
   const text = [
     `:wave: *${PRODUCT_NAME} のお知らせは、このチャンネルに届きます*`,
     '取り込みが止まったときや、容量の上限で保存できなくなったときなどにだけ送ります。それ以外は何も投稿しません。',
+    `${PRODUCT_NAME}: ${env.appUrl}`,
     `管理画面: ${env.appUrl}/admin`,
+    `メンバーには ${PRODUCT_NAME} のアドレスを伝えてください。`,
   ].join('\n');
   try {
     await fetch(webhookUrl, {
