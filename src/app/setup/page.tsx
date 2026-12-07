@@ -4,6 +4,7 @@ import { isSetupOpen, SETUP_WINDOW_HOURS } from '@/lib/setup';
 import { getSettings, setupStateOf, type SetupState } from '@/lib/settings';
 import { buildManifest } from '@/lib/slack/manifest';
 import RegionWarning from '@/components/RegionWarning';
+import { SecretInput } from '@/components/SecretInput';
 import { createAppAction, manualAppAction } from './actions';
 
 // 設定の案内画面（docs/product-spec.md §5）。設定が終わったら 404。
@@ -11,7 +12,7 @@ import { createAppAction, manualAppAction } from './actions';
 export const dynamic = 'force-dynamic';
 
 const ERRORS: Record<string, string> = {
-  config_token_format: '設定用トークンの形が違います。Slack の画面の「Access Token」（xoxe.xoxp- で始まる方）をコピーして貼ってください。',
+  config_token_format: '設定用トークンの形が違います。Slack の画面の「Access Token」もしくは「Refresh Token」をコピーして貼ってください。',
   slack_unreachable: 'Slack につながりませんでした。少し待ってからやり直してください。',
   manual_format: '入れた値の形が違います。Slack の Basic Information の画面から、そのままコピーしてください。',
   install_cancelled: 'インストールを取り消しました。',
@@ -102,7 +103,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
       <form action={createAppAction} className="setup-form">
         <label>
           設定用トークン（Access Token / Refresh Token）
-          <input type="password" name="config_token" required autoComplete="off" spellCheck={false} />
+          <SecretInput name="config_token" required />
         </label>
         <button className="button button-primary" type="submit">Slack アプリを作る</button>
       </form>

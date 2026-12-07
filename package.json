@@ -1,7 +1,7 @@
 {
   "name": "chat-archive",
   "private": true,
-  "version": "0.6.11",
+  "version": "0.6.12",
   "productMajor": 1,
   "type": "module",
   "scripts": {

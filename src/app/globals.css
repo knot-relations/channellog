@@ -302,6 +302,9 @@ details > summary.chan-heading { cursor: pointer; }
 .setup-manual summary { cursor: pointer; color: var(--muted); }
 .setup-manifest { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }
 .support-message { font: inherit; padding: 8px 10px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: var(--bg); color: inherit; width: 100%; }
+.secret-input { display: flex; gap: 8px; }
+.secret-input input { flex: 1; min-width: 0; font: inherit; padding: 8px 10px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: var(--bg); color: inherit; }
+.secret-input .button { flex-shrink: 0; }
 .setup-form input[type="email"] { font: inherit; padding: 8px 10px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: var(--bg); color: inherit; }
 
 /* 作り手の表示（src/components/Credit.tsx） */
