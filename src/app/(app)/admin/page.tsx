@@ -357,7 +357,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             </tbody>
           </table>
           <p className="note">
-            取り込んだチャンネルのメッセージを zip で書き出します。ファイルは名前だけで、中身は入りません。<br />
+            取り込んだチャンネルのメッセージを zip で書き出します。ファイルの中身は入りません（Slack の形式では、テキストファイルの冒頭の数行が入ります）。<br />
             あなたが入っていない非公開チャンネルは入りません。
           </p>
         </section>
