@@ -11,7 +11,8 @@ import { scheduleContinue } from '@/lib/cron';
 import { channelStatuses, runSync } from '@/lib/ingest/jobs';
 import { limitsLifted, setLimitsLifted } from '@/lib/capacity';
 import { limitsFor } from '@/lib/capacityRules';
-import { APP_DB_REGION, dbProviderOf, dbRegionOf, DB_LABEL, regionLabel } from '@/lib/dbProvider';
+import { dbProviderOf, dbRegionOf, DB_LABEL, regionLabel } from '@/lib/dbProvider';
+import RegionWarning from '@/components/RegionWarning';
 import { env } from '@/lib/env';
 import { licenseState, memberCount, purchaseUrl, registerLicenseKey } from '@/lib/license';
 import { getSettings, setSettings } from '@/lib/settings';
@@ -305,12 +306,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               {' '}<a href="/admin#capacity">やめる</a>
             </div>
           )}
-          {dbRegion && dbRegion !== APP_DB_REGION && (
-            <p className="notice" role="status">
-              DB が{regionLabel(dbRegion)}にあります。アプリはシンガポールで動くため、画面の表示が遅くなります。
-              移すには、Singapore に新しい DB を作って中身を移す必要があります（取り込み直しになることがあります）。
-            </p>
-          )}
+          <RegionWarning databaseUrl={env.databaseUrl} className="notice" />
         </section>
 
         <section>

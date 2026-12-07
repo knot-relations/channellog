@@ -11,7 +11,7 @@ Slack の無料プランで見えなくなる過去のメッセージとファ�
 導入の手順（画面の写真つき）は製品のページにあります。
 
 1. 下の「Deploy」ボタンを押す
-2. DB（Neon）とファイル置き場（Blob）が自動で作られる。地域はどちらも **Singapore** を選ぶ
+2. データベース（Neon）とファイル置き場（Blob）が自動で作られる。地域などは最初のままでよい
 3. デプロイが終わったら URL を開き、案内に沿って Slack をつなぐ（デプロイから 24 時間以内）
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Frioone-lgtm%2Fchat-archive-dist&project-name=channellog&repository-name=channellog&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%2C%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)

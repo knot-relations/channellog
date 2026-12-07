@@ -3,7 +3,7 @@ import { env } from '@/lib/env';
 import { isSetupOpen, SETUP_WINDOW_HOURS } from '@/lib/setup';
 import { getSettings, setupStateOf, type SetupState } from '@/lib/settings';
 import { buildManifest } from '@/lib/slack/manifest';
-import { dbProviderOf, DB_LABEL, farDbRegion, regionLabel } from '@/lib/dbProvider';
+import RegionWarning from '@/components/RegionWarning';
 import { createAppAction, manualAppAction } from './actions';
 
 // 設定の案内画面（docs/product-spec.md §5）。設定が終わったら 404。
@@ -69,7 +69,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
     );
   }
 
-  const regionWarning = <DbRegionWarning />;
+  const regionWarning = <RegionWarning databaseUrl={env.databaseUrl} className="setup-warning" />;
 
   if (state === 'app_created') {
     return (
@@ -132,25 +132,6 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
         </form>
       </details>
     </Card>
-  );
-}
-
-// DB がシンガポール以外に作られていたら、取り込みを始める前に知らせる（作り直すなら今がいちばん楽）
-function DbRegionWarning() {
-  const region = farDbRegion(env.databaseUrl);
-  if (!region) return null;
-  const label = DB_LABEL[dbProviderOf(env.databaseUrl)];
-  return (
-    <div className="setup-warning" role="alert">
-      <p>
-        <strong>DB（{label}）が{regionLabel(region)}に作られています。</strong>
-        このアプリはシンガポールで動くため、このままだと画面の表示が遅くなります（使うことはできます）。
-      </p>
-      <p>
-        作り直すなら、Slack をつなぐ前の今がいちばん簡単です。Vercel のプロジェクトの Storage で今の DB を外して消し、
-        {label} を地域 <strong>Singapore</strong> で作り直してこのプロジェクトにつなぎ、Redeploy してから、この画面を開き直してください。
-      </p>
-    </div>
   );
 }
 
