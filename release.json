@@ -2,6 +2,12 @@
   "schema": 1,
   "releases": [
     {
+      "version": "1.1.1",
+      "major": 1,
+      "date": "2026-12-08",
+      "notes": "言語の切り替えを画面の下の 1 か所にした。Slack へのお知らせは、最初に設定した人の画面の言語で送る（管理画面の「お知らせの言語」をなくした）。ログイン・ログアウト・検索とサイドバーの言葉は、どちらの言語でも英語で出す / The language switch is now only at the bottom of the page. Slack notifications are sent in the language of the person who set up the app (removed \"Notification language\" from the Admin page). Log in, Log out, Search and the sidebar labels are shown in English in both languages"
+    },
+    {
       "version": "1.1.0",
       "major": 1,
       "date": "2026-12-08",

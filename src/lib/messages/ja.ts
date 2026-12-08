@@ -8,13 +8,14 @@ const ui = {
   channelsNav: 'チャンネル',
   openInSlack: 'Slack で開く',
   openInSlackAria: '（Slack で開く）',
-  searchPlaceholder: '検索（in:#ch from:@人 on:2026-01-31）',
-  search: '検索',
-  channels: 'チャンネル',
-  archivedN: 'アーカイブ済み（{n}）',
-  deletedInSlackN: 'Slack で削除済み（{n}）',
-  admin: '管理',
-  signOut: 'ログアウト',
+  // ログイン・ログアウト・検索とサイドバーの言葉は、どちらの言語でも英語にする（2026-12-08 ユーザー判断）
+  searchPlaceholder: 'Search (in:#ch from:@name on:2026-01-31)',
+  search: 'Search',
+  channels: 'Channels',
+  archivedN: 'Archived ({n})',
+  deletedInSlackN: 'Deleted in Slack ({n})',
+  admin: 'Admin',
+  signOut: 'Log out',
   // メッセージ
   appBadge: 'アプリ',
   threadReply: 'スレッドへの返信',
@@ -57,7 +58,7 @@ export const ja = {
     vendor: '株式会社Knot Relations',
   },
   login: {
-    button: 'Slack でログイン',
+    button: 'Log in with Slack',
     failed: 'ログインできませんでした。',
     errors: {
       cancelled: 'ログインを取り消しました。',
@@ -84,7 +85,7 @@ export const ja = {
     closeThread: 'スレッドを閉じる',
   },
   search: {
-    title: '検索',
+    title: 'Search',
     syntax: '書き方:',
     inChannel: 'in:#チャンネル',
     fromName: 'from:@名前',
@@ -196,7 +197,6 @@ export const ja = {
       keyEntered: 'キーを入れました。',
       keyResumed: 'キーを入れました。取り込みを再開し、止まっていたあいだの分も取り込み直します。',
       workflowAdded: '自動の更新を有効にしました。新しい版が出ると、毎日 1 回自動で取り込みます。',
-      notifyLang: 'お知らせの言語を変えました。',
     },
     keyFailure: {
       format: 'キーの形が違います。メールのキーを、前後の空白を含めずにそのまま貼ってください。',
@@ -240,9 +240,6 @@ export const ja = {
     alertChannel: 'お知らせの送り先',
     alertSet: '設定済み',
     alertSetHidden: '設定済み（あなたが参加していないチャンネル）',
-    notifyLang: 'お知らせの言語',
-    notifyLangNote: 'Slack に届くお知らせの言語です。画面の言語は、各自が画面の下で切り替えられます。',
-    change: '変更する',
     stopped: (m: string) => `停止（${m}）`,
     error: 'エラー',
     ok: '正常',

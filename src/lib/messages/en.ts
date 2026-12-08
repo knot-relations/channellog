@@ -15,7 +15,7 @@ const ui: Messages['ui'] = {
   archivedN: 'Archived ({n})',
   deletedInSlackN: 'Deleted in Slack ({n})',
   admin: 'Admin',
-  signOut: 'Sign out',
+  signOut: 'Log out',
   appBadge: 'APP',
   threadReply: 'replied to a thread',
   alsoSentToChannel: ' (also sent to the channel)',
@@ -54,7 +54,7 @@ export const en: Messages = {
     vendor: 'Knot Relations Inc.',
   },
   login: {
-    button: 'Sign in with Slack',
+    button: 'Log in with Slack',
     failed: "Couldn't sign in.",
     errors: {
       cancelled: 'Sign-in was cancelled.',
@@ -190,7 +190,6 @@ export const en: Messages = {
       keyEntered: 'The license key has been entered.',
       keyResumed: 'The license key has been entered. Importing has resumed, and messages from the time importing was stopped will also be imported.',
       workflowAdded: 'Automatic updates are on. New versions will be installed automatically once a day.',
-      notifyLang: 'The notification language has been changed.',
     },
     keyFailure: {
       format: "The key isn't in the right format. Paste the key from the email exactly, without extra spaces.",
@@ -234,9 +233,6 @@ export const en: Messages = {
     alertChannel: 'Notification channel',
     alertSet: 'Set',
     alertSetHidden: "Set (a channel you're not a member of)",
-    notifyLang: 'Notification language',
-    notifyLangNote: 'The language of notifications sent to Slack. Each person can change the language of the screens at the bottom of the page.',
-    change: 'Change',
     stopped: (m) => `Stopped (${m})`,
     error: 'Error',
     ok: 'OK',

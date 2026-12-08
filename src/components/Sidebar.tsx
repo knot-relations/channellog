@@ -2,7 +2,7 @@
 
 import { usePathname, useSearchParams } from 'next/navigation';
 import type { Viewer } from '@/lib/auth';
-import { fill, langSwitchHref, type Lang } from '@/lib/lang';
+import { fill } from '@/lib/lang';
 import type { UiText } from '@/lib/messages';
 import { PRODUCT_NAME } from '@/lib/product';
 import type { ViewChannel } from '@/lib/viewTypes';
@@ -22,11 +22,9 @@ function ChannelLink({ c, current }: { c: ViewChannel; current?: string }) {
 }
 
 export function Sidebar({
-  workspaceName, workspaceUrl, channels, viewer, t, lang, switchTo,
+  workspaceName, workspaceUrl, channels, viewer, t,
 }: {
   t: UiText;
-  lang: Lang;
-  switchTo: string;
   workspaceName: string;
   workspaceUrl: string | null;
   channels: ViewChannel[];
@@ -78,8 +76,6 @@ export function Sidebar({
         <form action="/api/auth/logout" method="post">
           <button type="submit" className="link-button">{t.signOut}</button>
         </form>
-        <a href={langSwitchHref(lang === 'ja' ? 'en' : 'ja', params.toString() ? `${pathname}?${params}` : pathname)} className="me-link"
-          lang={lang === 'ja' ? 'en' : 'ja'}>{switchTo}</a>
       </div>
     </nav>
   );

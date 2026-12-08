@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { termsPage } from '@/lib/product';
 import { getFmt, getLang, getT } from '@/lib/i18n';
-import { isLang, notifyLangOf, pick } from '@/lib/lang';
+import { pick } from '@/lib/lang';
 import { Credit } from '@/components/Credit';
 import { bytesLabel, dateTimeLabel } from '@/components/format';
 import { canSeeChannel } from '@/lib/access';
@@ -104,16 +104,6 @@ async function markWorkflowAdded() {
   redirect(`/admin?ran=${encodeURIComponent((await getT()).admin.ran.workflowAdded)}`);
 }
 
-// Slack への通知の言語を変える（docs/spec.md §8-1）
-async function setNotifyLang(form: FormData) {
-  'use server';
-  const viewer = await requireViewer();
-  if (!viewer.isAdmin) redirect('/');
-  const lang = form.get('notify_lang');
-  if (isLang(lang)) await setSettings({ notify_lang: lang });
-  redirect(`/admin?ran=${encodeURIComponent((await getT()).admin.ran.notifyLang)}`);
-}
-
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ ran?: string; license_key?: string; lift?: string }> }) {
   const viewer = await requireViewer();
   if (!viewer.isAdmin) redirect('/');
@@ -156,7 +146,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       : await canSeeChannel(viewer.userId, appSettings.alert_channel_id)
         ? appSettings.alert_channel
         : t.alertSetHidden;
-  const notifyLang = notifyLangOf(appSettings);
   const [ws] = await sql()<{ name: string }[]>`select name from workspace`;
   const buyUrl = purchaseUrl(lang, teamId, members, ws?.name);
   const seats = await seatCheck(license);
@@ -260,19 +249,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <tr>
                 <th>{t.alertChannel}</th>
                 <td>{alertChannel ?? '—'}</td>
-              </tr>
-              <tr>
-                <th>{t.notifyLang}</th>
-                <td>
-                  <form action={setNotifyLang} className="inline-form">
-                    <select name="notify_lang" defaultValue={notifyLang} aria-label={t.notifyLang}>
-                      <option value="ja" lang="ja">日本語</option>
-                      <option value="en" lang="en">English</option>
-                    </select>
-                    {' '}<button type="submit" className="button">{t.change}</button>
-                  </form>
-                  <span className="note">{t.notifyLangNote}</span>
-                </td>
               </tr>
               <tr>
                 <th>{t.status}</th>

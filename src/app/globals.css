@@ -314,6 +314,3 @@ details > summary.chan-heading { cursor: pointer; }
 .credit p { margin: 4px 0; }
 .credit a { color: inherit; }
 .login .credit { color: rgba(255, 255, 255, 0.7); }
-
-/* 管理画面の、1 行に並べる小さなフォーム（お知らせの言語） */
-.inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem; }

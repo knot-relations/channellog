@@ -21,7 +21,7 @@ export type SettingKey =
   | 'license_key'
   | 'seats_over_since' // 人数がライセンスの上限を超えた最初の日時（ISO）。超えていなければ空（§9-1）
   | 'update_workflow' // 自動の更新のワークフローを入れたか（§8-1）
-  | 'notify_lang'; // Slack への通知の言語（ja / en）。インストールした人の画面の言語から始め、管理画面で変えられる
+  | 'notify_lang'; // Slack への通知の言語（ja / en）。インストールした人の画面の言語（設定のときに決まる）
 
 export type Settings = Partial<Record<SettingKey, string>>;
 

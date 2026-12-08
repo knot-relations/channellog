@@ -2,7 +2,7 @@
 // 決め方（docs/spec.md §8-1）：
 // - 言語は、本人が画面の下で選んだもの（クッキー）→ ブラウザの言語（Accept-Language）の順
 // - 時間帯は、ブラウザの時間帯（クッキー。ブラウザが自分で入れる）→ 日本時間
-// - Slack への通知は見る人が決まらないので、管理画面で選んだ言語（設定の notify_lang）
+// - Slack への通知は見る人が決まらないので、設定をした人の画面の言語（設定の notify_lang。設定のときに決まる）
 
 export type Lang = 'ja' | 'en';
 
@@ -82,7 +82,7 @@ export function pick(r: Record<string, string>, k: string | null | undefined): s
   return k && Object.hasOwn(r, k) ? r[k] : undefined;
 }
 
-/** Slack への通知の言語（管理画面で選んだもの。選ぶ前に入れたものは日本語） */
+/** Slack への通知の言語（設定をした人の画面の言語。v1.1.0 より前に設定したものは日本語） */
 export function notifyLangOf(settings: { notify_lang?: string }): Lang {
   return isLang(settings.notify_lang) ? settings.notify_lang : 'ja';
 }
