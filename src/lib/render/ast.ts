@@ -27,6 +27,8 @@ export type Resolver = {
   user(id: string): string;
   channel(id: string): { name: string; visible: boolean } | null;
   emoji(name: string, skinTone?: number): Emoji;
+  /** ユーザーグループのメンションで名前が分からないときの呼び名（@グループ など。見る人の言語） */
+  group?: string;
 };
 
 // http / https / mailto だけをリンクにする（javascript: などを通さない）

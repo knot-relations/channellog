@@ -7,6 +7,7 @@ import { diagnosticsText, selfTest, type CheckStatus } from '@/lib/diagnostics';
 import { getSettings } from '@/lib/settings';
 import { sendSupportRequest } from '@/lib/support';
 import { APP_VERSION } from '@/lib/version';
+import { getT } from '@/lib/i18n';
 
 // 自己診断と問い合わせ（docs/product-spec.md §9-5）。Slack の管理者・オーナーだけ。
 // 診断情報は、お客さんが中身を見て「送る」を押したときだけ、その中身だけを当方に送る。
@@ -31,17 +32,19 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
   const viewer = await requireViewer();
   if (!viewer.isAdmin) redirect('/');
   const sp = await searchParams;
+  const t = (await getT()).support;
+  const errorText = sp.error && Object.hasOwn(t.errors, sp.error) ? t.errors[sp.error as keyof typeof t.errors] : null;
 
   // 自己診断は数秒かかる（Blob の読み書き・Slack への問い合わせ）。先に画面の枠を出し、結果はあとから流し込む
   return (
     <div className="admin">
       <header className="channel-head">
-        <div className="channel-title"><h1>サポート</h1></div>
+        <div className="channel-title"><h1>{t.title}</h1></div>
       </header>
       <div className="admin-body">
-        <p><Link href="/admin">← 管理に戻る</Link>　版 {APP_VERSION}</p>
-        {sp.sent && <p className="notice" role="status">送りました。返信は、入力したメールアドレスに届きます。</p>}
-        {sp.error && <p className="notice" role="alert">{sp.error}</p>}
+        <p><Link href="/admin">{t.back}</Link>　{t.version(APP_VERSION)}</p>
+        {sp.sent && <p className="notice" role="status">{t.sent}</p>}
+        {errorText && <p className="notice" role="alert">{errorText}</p>}
         <Suspense fallback={<SupportLoading />}>
           <SupportBody />
         </Suspense>
@@ -51,24 +54,27 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
   );
 }
 
-function SupportLoading() {
+async function SupportLoading() {
+  const t = (await getT()).support;
   return (
     <section>
-      <h2>自己診断</h2>
-      <p role="status" aria-live="polite">診断しています…（数秒かかります）</p>
+      <h2>{t.diagnostics}</h2>
+      <p role="status" aria-live="polite">{t.running}</p>
     </section>
   );
 }
 
 async function SupportBody() {
-  const checksP = selfTest();
-  const [checks, text, settings] = await Promise.all([checksP, diagnosticsText(checksP), getSettings()]);
+  const all = await getT();
+  const t = all.support;
+  const checksP = selfTest(all.diag);
+  const [checks, text, settings] = await Promise.all([checksP, diagnosticsText(checksP, all.diag), getSettings()]);
   const teamId = settings.slack_team_id;
 
   return (
     <>
       <section>
-        <h2>自己診断</h2>
+        <h2>{t.diagnostics}</h2>
         <table className="table">
           <tbody>
             {checks.map((c) => (
@@ -85,29 +91,29 @@ async function SupportBody() {
       </section>
 
       <section>
-        <h2>問い合わせる</h2>
+        <h2>{t.contact}</h2>
         <p>
-          困っていることを書いて「送る」を押すと、下の診断情報と一緒に開発元に届きます。メーラーは開きません。
-          診断情報には、メッセージ・ファイル・人やチャンネルの名前・鍵は入りません（送る前に中身を確かめられます）。
+          {t.contactNote1}{' '}
+          {t.contactNote2}
         </p>
         {teamId ? (
           <form action={send} className="setup-form">
             <label>
-              返信先のメールアドレス
+              {t.email}
               <input type="email" name="email" required autoComplete="email" maxLength={200} />
             </label>
             <label>
-              困っていること
+              {t.problem}
               <textarea name="message" required rows={6} maxLength={5000} className="support-message" />
             </label>
             <details>
-              <summary>送る診断情報（{text.split('\n').length} 行）</summary>
+              <summary>{t.toSend(text.split('\n').length)}</summary>
               <textarea name="diagnostics" readOnly value={text} rows={16} className="setup-manifest" />
             </details>
-            <button type="submit" className="button button-primary">送る</button>
+            <button type="submit" className="button button-primary">{t.send}</button>
           </form>
         ) : (
-          <p>Slack とつなぐ前は、ここから送れません。設定の案内画面の連絡先にメールしてください。</p>
+          <p>{t.notConnected}</p>
         )}
       </section>
     </>

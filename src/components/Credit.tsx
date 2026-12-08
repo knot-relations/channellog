@@ -1,16 +1,23 @@
-import { PRODUCT_NAME, PRODUCT_PAGE, TERMS_PAGE, VENDOR_NAME } from '@/lib/product';
+import { Suspense } from 'react';
+import { getLang, getT } from '@/lib/i18n';
+import { PRODUCT_NAME, productPage, termsPage } from '@/lib/product';
+import { LangSwitch } from './LangSwitch';
 
-// 作り手の表示と、Slack の公式の製品ではないことの断り（docs/product-spec.md §10-2）。
+// 作り手の表示と、Slack の公式の製品ではないことの断り（docs/product-spec.md §10-2）。言語の切り替えもここに置く。
 // リンクは noreferrer：開いても、このアプリのアドレスを当社の HP に伝えない（お客さんの情報は受け取らない・§9-3）
-export function Credit() {
+export async function Credit() {
+  const lang = await getLang();
+  const t = await getT();
   return (
     <footer className="credit">
       <p>
-        <a href={PRODUCT_PAGE} target="_blank" rel="noopener noreferrer">{PRODUCT_NAME} · {VENDOR_NAME}</a>
+        <a href={productPage(lang)} target="_blank" rel="noopener noreferrer">{PRODUCT_NAME} · {t.credit.vendor}</a>
         {' · '}
-        <a href={TERMS_PAGE} target="_blank" rel="noopener noreferrer">利用規約</a>
+        <a href={termsPage(lang)} target="_blank" rel="noopener noreferrer">{t.credit.terms}</a>
+        {' · '}
+        <Suspense><LangSwitch to={lang === 'ja' ? 'en' : 'ja'} label={t.switchTo} /></Suspense>
       </p>
-      <p>Slack は Slack Technologies, LLC の商標です。本製品は Slack の公式製品ではありません。</p>
+      <p>{t.credit.trademark}</p>
     </footer>
   );
 }

@@ -2,7 +2,7 @@ import 'server-only';
 import { recordError } from './appErrors';
 import { sql } from './db';
 import { env } from './env';
-import { requireSlack } from './settings';
+import { getSettings, requireSlack } from './settings';
 import { SlackApiError, slackCall } from './slack/api';
 import { currentLimits } from './capacity';
 import { BlobStoreSuspendedError } from '@vercel/blob';
@@ -10,6 +10,8 @@ import { probeObject } from './storage';
 import { licenseState, seatCheck } from './license';
 import { SEAT_GRACE_DAYS, TRIAL_WARN_DAYS } from './licenseKey';
 import { UPDATE_STALE_DAYS, updateState } from './updates';
+import { notifyLangOf } from './lang';
+import { messages, type Messages } from './messages';
 
 // 状態（docs/spec.md §9。画面では「状態」と呼ぶ）。黙って止まるのがいちばん怖い。
 // 問題が無ければ何も送らない。同じ問題は初回と、その後 3 日ごとに 1 回だけ（once のものは初回だけ）。
@@ -69,7 +71,8 @@ async function blobSuspended(): Promise<boolean> {
   }
 }
 
-export async function archiveStatus(): Promise<ArchiveStatus> {
+// t … 文言。画面では見る人の言語、Slack への通知では管理画面で選んだ言語
+export async function archiveStatus(t: Messages['alerts']): Promise<ArchiveStatus> {
   const s = sql();
   const problems: Problem[] = [];
   const notify: Problem[] = []; // 画面の「問題」には出さないが、Slack に 1 回だけ知らせるもの
@@ -79,7 +82,7 @@ export async function archiveStatus(): Promise<ArchiveStatus> {
     return {
       stop: {
         reason: 'slack_removed',
-        message: 'Slack のアプリが外されています。再開するには /setup から入れ直してください',
+        message: t.slackRemoved,
       },
       problems: [],
       notify: [],
@@ -93,19 +96,19 @@ export async function archiveStatus(): Promise<ArchiveStatus> {
   const stop: Stop | null = license.kind === 'expired'
     ? {
       reason: 'license',
-      message: `試用期間が ${day(license.endedAt)} に終了しました。購入すると再開します`,
+      message: t.trialEnded(day(license.endedAt)),
     }
     : seats.over && seats.stopped
       ? {
         reason: 'license',
-        message: `人数（${seats.members} 人）がライセンスの上限（${seats.seats} 人）を ${SEAT_GRACE_DAYS} 日間超えたため、新しいメッセージの取り込みを止めています。人数の上限なしを購入するか、人数を減らすと再開します`,
+        message: t.seatsStopped(seats.members, seats.seats, SEAT_GRACE_DAYS),
       }
       : null;
   const stopped = stop !== null;
   if (license.kind === 'trial' && license.daysLeft <= TRIAL_WARN_DAYS) {
     problems.push({
       key: 'license:ending', once: true,
-      message: `試用期間はあと ${license.daysLeft} 日です（${day(license.endsAt)} まで）`,
+      message: t.trialEnding(license.daysLeft, day(license.endsAt)),
     });
   }
   if (stop && license.kind === 'expired') notify.push({ key: 'license:stopped', once: true, message: stop.message });
@@ -113,7 +116,7 @@ export async function archiveStatus(): Promise<ArchiveStatus> {
   if (seats.over && !seats.stopped) {
     problems.push({
       key: 'license:seats',
-      message: `人数（${seats.members} 人）がライセンスの上限（${seats.seats} 人）を超えています。${day(seats.stopsAt)} までに人数の上限なしを購入するか人数を減らさないと、新しいメッセージの取り込みが止まります`,
+      message: t.seatsOver(seats.members, seats.seats, day(seats.stopsAt)),
     });
   }
 
@@ -130,10 +133,9 @@ export async function archiveStatus(): Promise<ArchiveStatus> {
       and coalesce(greatest(i.last_success_at, d.last_success_at), '-infinity') < now() - interval '2 days'
   `;
   for (const r of stopped ? [] : stale) {
-    const since = r.last ? `${r.last.toISOString().slice(0, 10)} から` : 'まだ一度も';
     problems.push({
       key: `stale:${r.channel_id}`,
-      message: `#${r.name}: ${since}取り込めていません${r.err ? `（${r.err}）` : ''}`,
+      message: r.last ? t.staleSince(r.name, r.last.toISOString().slice(0, 10), r.err) : t.staleNever(r.name, r.err),
     });
   }
 
@@ -143,7 +145,7 @@ export async function archiveStatus(): Promise<ArchiveStatus> {
     where processed_at is null and received_at < now() - interval '1 day'
   `;
   if (inbox.n > 0) {
-    problems.push({ key: 'inbox', message: `未処理のイベントが ${inbox.n} 件あります（1 日以上前のもの）` });
+    problems.push({ key: 'inbox', message: t.inbox(inbox.n) });
   }
 
   // 保存に失敗し続けているファイル
@@ -151,7 +153,7 @@ export async function archiveStatus(): Promise<ArchiveStatus> {
     select count(*)::int as n from files where status = 'failed' and attempts >= 5
   `;
   if (failed.n > 0) {
-    problems.push({ key: 'files', message: `ファイル ${failed.n} 件を保存できていません` });
+    problems.push({ key: 'files', message: t.filesFailed(failed.n) });
   }
 
   // 容量（docs/product-spec.md §7）。サービスの上限は書かない（プランも上限もアプリからは分からず、変わることもある）。
@@ -159,13 +161,13 @@ export async function archiveStatus(): Promise<ArchiveStatus> {
   const limits = await currentLimits();
   const [skipped] = await s<{ n: number }[]>`select count(*)::int as n from files where status = 'skipped'`;
   if (skipped.n > 0 && limits.totalBytes !== null) {
-    problems.push({ key: 'blob_skipped', message: `上限のため、ファイル ${skipped.n} 件を保存していません` });
+    problems.push({ key: 'blob_skipped', message: t.filesSkipped(skipped.n) });
   }
   if (await dbWriteRefused()) {
-    problems.push({ key: 'db_full', message: 'DB が容量の上限に達し、書き込めません。Neon のプランを確かめてください' });
+    problems.push({ key: 'db_full', message: t.dbFull });
   }
   if (await blobSuspended()) {
-    problems.push({ key: 'blob_suspended', message: 'ファイル置き場が Vercel に止められています。Vercel のプランを確かめてください' });
+    problems.push({ key: 'blob_suspended', message: t.blobSuspended });
   }
 
   // 自動の更新（product-spec §8-2）。新しい版が出てから 14 日たっても入っていない
@@ -173,7 +175,7 @@ export async function archiveStatus(): Promise<ArchiveStatus> {
   if (update.latest && update.staleDays !== null && update.staleDays >= UPDATE_STALE_DAYS) {
     problems.push({
       key: `update:${update.latest.version}`,
-      message: `新しいバージョン v${update.latest.version} が ${update.staleDays} 日間入っていません`,
+      message: t.updateStale(update.latest.version, update.staleDays),
     });
   }
 
@@ -182,7 +184,8 @@ export async function archiveStatus(): Promise<ArchiveStatus> {
 
 export async function checkAndAlert(): Promise<number> {
   const s = sql();
-  const status = await archiveStatus();
+  const t = messages[notifyLangOf(await getSettings())].alerts;
+  const status = await archiveStatus(t);
   const problems = [...status.notify, ...status.problems];
   const keys = problems.map((p) => p.key);
 
@@ -210,16 +213,16 @@ export async function checkAndAlert(): Promise<number> {
   if (toSend.length === 0 || !alertWebhookUrl) return 0;
 
   const text = [
-    ':warning: *ChannelLog の状態のお知らせ*',
+    t.heading,
     ...toSend.map((p) => `• ${p.message}`),
-    `管理画面: ${env.appUrl}/admin`,
+    t.adminPage(`${env.appUrl}/admin`),
   ].join('\n');
   const res = await fetch(alertWebhookUrl, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ text }),
   });
-  if (!res.ok) await recordError('alert', new Error(`通知の Webhook が ${res.status} を返しました`));
+  if (!res.ok) await recordError('alert', new Error(`通知の Webhook が ${res.status} を返しました / The notification webhook returned ${res.status}`));
   if (res.ok) {
     await s`update alert_state set last_sent_at = now() where key in ${s(toSend.map((p) => p.key))}`.catch(() => {});
   }

@@ -1,24 +1,26 @@
-// 日時の表示。閲覧する場所によらず日本時間で出す。
+import { localeOf, type Fmt } from '@/lib/lang';
 
-const TZ = 'Asia/Tokyo';
+// 日時の表示。見る人の言語と時間帯で出す（決め方は src/lib/lang.ts。時間帯が分からなければ日本時間）
 
-export function timeLabel(iso: string): string {
-  return new Intl.DateTimeFormat('ja-JP', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+export function timeLabel(iso: string, f: Fmt): string {
+  return new Intl.DateTimeFormat(localeOf(f.lang), { timeZone: f.tz, hour: f.lang === 'en' ? 'numeric' : '2-digit', minute: '2-digit' })
+    .format(new Date(iso));
 }
 
-export function dateTimeLabel(iso: string): string {
-  return new Intl.DateTimeFormat('ja-JP', {
-    timeZone: TZ, year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
-  }).format(new Date(iso));
+export function dateTimeLabel(iso: string, f: Fmt): string {
+  return new Intl.DateTimeFormat(localeOf(f.lang), f.lang === 'en'
+    ? { timeZone: f.tz, year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
+    : { timeZone: f.tz, year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' },
+  ).format(new Date(iso));
 }
 
-export function dayKey(iso: string): string {
-  return new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(new Date(iso)); // YYYY-MM-DD
+export function dayKey(iso: string, f: Fmt): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: f.tz }).format(new Date(iso)); // YYYY-MM-DD
 }
 
-export function dayLabel(iso: string): string {
-  return new Intl.DateTimeFormat('ja-JP', {
-    timeZone: TZ, year: 'numeric', month: 'long', day: 'numeric', weekday: 'short',
+export function dayLabel(iso: string, f: Fmt): string {
+  return new Intl.DateTimeFormat(localeOf(f.lang), {
+    timeZone: f.tz, year: 'numeric', month: 'long', day: 'numeric', weekday: f.lang === 'en' ? 'long' : 'short',
   }).format(new Date(iso));
 }
 

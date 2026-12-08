@@ -20,7 +20,8 @@ export type SettingKey =
   | 'setup_completed_at'
   | 'license_key'
   | 'seats_over_since' // 人数がライセンスの上限を超えた最初の日時（ISO）。超えていなければ空（§9-1）
-  | 'update_workflow'; // ライセンスキー（§9-2）。管理画面で管理者が入れる
+  | 'update_workflow' // 自動の更新のワークフローを入れたか（§8-1）
+  | 'notify_lang'; // Slack への通知の言語（ja / en）。インストールした人の画面の言語から始め、管理画面で変えられる
 
 export type Settings = Partial<Record<SettingKey, string>>;
 
@@ -37,7 +38,7 @@ export async function getSettings(opts: { fresh?: boolean } = {}): Promise<Setti
   for (const r of rows) {
     const v = decryptValue(key, r.key, r.value);
     if (v === null) {
-      throw new Error('DB の設定を読めません（鍵の元が変わった可能性があります・docs/product-spec.md §6）');
+      throw new Error('DB の設定を読めません（鍵の元が変わった可能性があります・docs/product-spec.md §6） / Can\'t read the settings in the database (the key source may have changed)');
     }
     value[r.key as SettingKey] = v;
   }
@@ -83,7 +84,7 @@ export type SlackSettings = {
 
 export class NotSetUpError extends Error {
   constructor() {
-    super('まだ Slack とつないでいません（/setup）');
+    super('まだ Slack とつないでいません（/setup） / Not connected to Slack yet (/setup)');
   }
 }
 

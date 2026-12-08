@@ -53,31 +53,9 @@ export const VERCEL_TO_AWS: Record<string, string> = {
   kix1: 'ap-northeast-3',
 };
 
-const REGION_LABEL: Record<string, string> = {
-  'us-east-1': 'ワシントン D.C.（米国東部）',
-  'us-east-2': 'オハイオ（米国東部）',
-  'us-west-1': 'サンフランシスコ（米国西部）',
-  'us-west-2': 'オレゴン（米国西部）',
-  'ca-central-1': 'モントリオール',
-  'sa-east-1': 'サンパウロ',
-  'eu-west-1': 'ダブリン',
-  'eu-west-2': 'ロンドン',
-  'eu-west-3': 'パリ',
-  'eu-central-1': 'フランクフルト',
-  'eu-north-1': 'ストックホルム',
-  'af-south-1': 'ケープタウン',
-  'me-central-1': 'ドバイ',
-  'ap-south-1': 'ムンバイ',
-  'ap-southeast-1': 'シンガポール',
-  'ap-southeast-2': 'シドニー',
-  'ap-east-1': '香港',
-  'ap-northeast-1': '東京',
-  'ap-northeast-2': 'ソウル',
-  'ap-northeast-3': '大阪',
-};
-
-export function regionLabel(region: string): string {
-  return REGION_LABEL[region] ?? region;
+// 地域の呼び名は言語で変わるので、文言の辞書（region.names）にある
+export function regionLabel(region: string, names: Record<string, string>): string {
+  return Object.hasOwn(names, region) ? names[region] : region;
 }
 
 // 関数が動いている地域（AWS の地域名）。手元で動かしているときなど、分からなければ null

@@ -36,7 +36,7 @@ export async function ensureChannel(channelId: string) {
   const info = await slackCall<{ ok: boolean; channel: SlackChannel }>('conversations.info', {
     channel: channelId,
   });
-  if (info.channel.is_im || info.channel.is_mpim) throw new Error('DM は取り込まない');
+  if (info.channel.is_im || info.channel.is_mpim) throw new Error('DM は取り込まない / DMs are not imported');
   await upsertChannelFromSlack(info.channel);
 }
 

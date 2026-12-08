@@ -12,6 +12,9 @@ import { BOT_SCOPES } from './slack/manifest';
 import { deleteObject, openObject, uploadObject } from './storage';
 import { updateState } from './updates';
 import { APP_VERSION } from './version';
+import type { Messages } from './messages';
+
+type T = Messages['diag'];
 
 // 自己診断と診断情報（docs/product-spec.md §9-5）。
 // 診断情報に入れないもの：メッセージ・ファイル・人やチャンネルの名前・鍵（設定は「あるか」だけ）
@@ -29,18 +32,18 @@ async function step(key: string, label: string, fn: () => Promise<Omit<Check, 'k
   }
 }
 
-export async function selfTest(): Promise<Check[]> {
+export async function selfTest(t: T): Promise<Check[]> {
   const settings = await getSettings({ fresh: true });
   const installed = setupStateOf(settings) === 'installed';
   const installedAt = settings.setup_completed_at ? new Date(settings.setup_completed_at) : null;
   // 時間のかかる確かめ（Blob の読み書き・Slack への問い合わせ）があるので、全部を同時に走らせる
   return Promise.all([
-    step('db', 'DB', async () => {
+    step('db', t.db, async () => {
       await sql()`select 1 from app_errors limit 1`;
-      return { status: 'ok', detail: '読み書きできます' };
+      return { status: 'ok', detail: t.dbOk };
     }),
 
-    step('blob', 'ファイル置き場（Blob）', async () => {
+    step('blob', t.blob, async () => {
       const path = `diagnostics/selftest-${Date.now()}`;
       const text = 'selftest';
       await uploadObject(path, new TextEncoder().encode(text).buffer as ArrayBuffer, 'text/plain');
@@ -48,14 +51,14 @@ export async function selfTest(): Promise<Check[]> {
       const got = obj ? await new Response(obj.stream).text() : null;
       await deleteObject(path);
       if (got !== text) {
-        return { status: 'ng', detail: '置いたファイルを読めませんでした', hint: 'Vercel の Storage で Blob がこのプロジェクトにつながっているか確かめてください' };
+        return { status: 'ng', detail: t.blobUnreadable, hint: t.blobHint };
       }
-      return { status: 'ok', detail: '置いて、読んで、消せます' };
+      return { status: 'ok', detail: t.blobOk };
     }),
 
-    step('slack', 'Slack のトークンと権限', async () => {
+    step('slack', t.slack, async () => {
       if (!installed || !settings.slack_bot_token) {
-        return { status: 'ng', detail: 'まだ Slack とつないでいません', hint: '設定の案内画面（/setup）から Slack をつないでください' };
+        return { status: 'ng', detail: t.slackNotConnected, hint: t.slackNotConnectedHint };
       }
       const res = await fetch('https://slack.com/api/auth.test', {
         method: 'POST',
@@ -64,20 +67,20 @@ export async function selfTest(): Promise<Check[]> {
       });
       const data = (await res.json()) as { ok: boolean; error?: string; team_id?: string };
       if (!data.ok) {
-        return { status: 'ng', detail: `Slack に断られました（${data.error ?? res.status}）`, hint: 'Slack アプリがアンインストールされていないか確かめてください。入れ直すと直ることがあります' };
+        return { status: 'ng', detail: t.slackRefused(String(data.error ?? res.status)), hint: t.slackRefusedHint };
       }
       if (data.team_id && data.team_id !== settings.slack_team_id) {
-        return { status: 'ng', detail: 'トークンのワークスペースが、設定のワークスペースと違います' };
+        return { status: 'ng', detail: t.slackTeamMismatch };
       }
       const granted = new Set((res.headers.get('x-oauth-scopes') ?? '').split(',').map((x) => x.trim()).filter(Boolean));
       const missing = granted.size === 0 ? [] : BOT_SCOPES.filter((sc) => !granted.has(sc));
       if (missing.length > 0) {
-        return { status: 'ng', detail: `足りない権限: ${missing.join(', ')}`, hint: 'Slack アプリを入れ直して、権限を許可してください' };
+        return { status: 'ng', detail: t.slackMissing(missing.join(', ')), hint: t.slackMissingHint };
       }
-      return { status: 'ok', detail: 'トークンが有効で、権限がそろっています' };
+      return { status: 'ok', detail: t.slackOk };
     }),
 
-    step('cron', '定期実行', async () => {
+    step('cron', t.cron, async () => {
       const [r] = await sql()<{ last: Date | null }[]>`
         select greatest(
           (select max(started_at) from cron_runs where kind = 'daily'),
@@ -85,38 +88,38 @@ export async function selfTest(): Promise<Check[]> {
         ) as last
       `;
       const last = r?.last ?? null;
-      if (last && Date.now() - last.getTime() < 30 * HOUR) return { status: 'ok', detail: `最後に動いた日時: ${last.toISOString()}` };
+      if (last && Date.now() - last.getTime() < 30 * HOUR) return { status: 'ok', detail: t.cronLast(last.toISOString()) };
       if (!installedAt || Date.now() - installedAt.getTime() < 30 * HOUR) {
-        return { status: 'ok', detail: '設定して間もないため、まだ 1 回目を待っています' };
+        return { status: 'ok', detail: t.cronWaiting };
       }
       return {
         status: 'ng',
-        detail: last ? `最後に動いたのは ${last.toISOString()} です` : 'まだ一度も動いていません',
-        hint: 'Vercel のプロジェクトの Settings → Cron Jobs が有効か、Deployment Protection が本番の URL にかかっていないか確かめてください',
+        detail: last ? t.cronLastWas(last.toISOString()) : t.cronNever,
+        hint: t.cronHint,
       };
     }),
 
-    step('events', 'Slack からのイベント', async () => {
+    step('events', t.events, async () => {
       const [r] = await sql()<{ last: Date | null }[]>`select max(received_at) as last from event_inbox`;
       const last = r?.last ?? null;
-      if (last && Date.now() - last.getTime() < 7 * 24 * HOUR) return { status: 'ok', detail: `最後に届いた日時: ${last.toISOString()}` };
+      if (last && Date.now() - last.getTime() < 7 * 24 * HOUR) return { status: 'ok', detail: t.eventsLast(last.toISOString()) };
       return {
         status: 'warn',
-        detail: last ? `最後に届いたのは ${last.toISOString()} です` : 'まだ一度も届いていません',
-        hint: '投稿の少ないワークスペースなら問題ありません。投稿があるのに届かないときは、Slack アプリの Event Subscriptions が有効か確かめてください',
+        detail: last ? t.eventsLastWas(last.toISOString()) : t.eventsNever,
+        hint: t.eventsHint,
       };
     }),
 
-    step('license', 'ライセンス', async () => {
+    step('license', t.license, async () => {
       const l = await licenseState();
-      if (l.kind === 'licensed') return { status: 'ok', detail: '購入済み' };
-      if (l.kind === 'trial') return { status: 'ok', detail: `試用中（あと ${l.daysLeft} 日）` };
-      return { status: 'warn', detail: '試用の期間が終わり、取り込みを止めています', hint: '管理画面の「購入する」から購入できます' };
+      if (l.kind === 'licensed') return { status: 'ok', detail: t.licensed };
+      if (l.kind === 'trial') return { status: 'ok', detail: t.trial(l.daysLeft) };
+      return { status: 'warn', detail: t.expired, hint: t.expiredHint };
     }),
 
-    step('errors', '直近 24 時間のエラー', async () => {
+    step('errors', t.errors, async () => {
       const [r] = await sql()<{ n: number }[]>`select count(*)::int as n from app_errors where at > now() - interval '24 hours'`;
-      return r.n === 0 ? { status: 'ok', detail: 'ありません' } : { status: 'warn', detail: `${r.n} 件（下の診断情報に直近の分が入ります）` };
+      return r.n === 0 ? { status: 'ok', detail: t.errorsNone } : { status: 'warn', detail: t.errorsN(r.n) };
     }),
   ]);
 }
@@ -129,7 +132,7 @@ const SETTING_KEYS: SettingKey[] = [
 const iso = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 16).replace('T', ' ') : '-');
 
 // checks は自己診断の結果（Promise でもよい。自己診断と同時に読み出しを始められる）
-export async function diagnosticsText(checksOrPromise: Check[] | Promise<Check[]>): Promise<string> {
+export async function diagnosticsText(checksOrPromise: Check[] | Promise<Check[]>, t: T): Promise<string> {
   const s = sql();
   // 互いに関係のない読み出しは同時に走らせる
   const [settings, l, members, [db], limits, stored, files, [inbox], channels, errors, update] = await Promise.all([
@@ -152,40 +155,40 @@ export async function diagnosticsText(checksOrPromise: Check[] | Promise<Check[]
   const lines: string[] = [];
   const push = (...l: string[]) => lines.push(...l);
 
-  push('== アプリ ==',
-    `版: ${APP_VERSION}（最新 ${update.latest?.version ?? '確かめられず'}${update.staleDays !== null ? `・入っていない版が出てから ${update.staleDays} 日` : ''}）`,
-    `リポジトリ: ${update.updateUrl ? 'GitHub' : (process.env.VERCEL_GIT_PROVIDER ?? '-')}`,
-    `コミット: ${process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? '-'}`,
-    `関数の地域: ${process.env.VERCEL_REGION ?? '-'}`,
-    `ワークスペース: ${settings.slack_team_id ?? '-'}`,
-    `設定の状態: ${setupStateOf(settings)}（設定が終わった日時 ${settings.setup_completed_at ?? '-'}）`,
-    `設定の有無: ${SETTING_KEYS.map((k) => `${k}=${settings[k] ? 'あり' : 'なし'}`).join(' ')}`);
+  push(t.tApp,
+    t.tVersion(APP_VERSION, update.latest?.version ?? null, update.staleDays),
+    `${t.tRepo}: ${update.updateUrl ? 'GitHub' : (process.env.VERCEL_GIT_PROVIDER ?? '-')}`,
+    `${t.tCommit}: ${process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? '-'}`,
+    `${t.tRegion}: ${process.env.VERCEL_REGION ?? '-'}`,
+    `${t.tWorkspace}: ${settings.slack_team_id ?? '-'}`,
+    t.tSetup(setupStateOf(settings), settings.setup_completed_at ?? '-'),
+    `${t.tSettings}: ${SETTING_KEYS.map((k) => `${k}=${settings[k] ? t.tYes : t.tNo}`).join(' ')}`);
 
-  push(`ライセンス: ${l.kind === 'licensed' ? `購入済み（上限 ${l.payload.seats ?? 'なし'}）` : l.kind === 'trial' ? `試用中（あと ${l.daysLeft} 日）` : '試用の期間が終了'}`,
-    `人数: ${members}`);
+  push(`${t.tLicense}: ${l.kind === 'licensed' ? t.tLicensed(String(l.payload.seats ?? '-')) : l.kind === 'trial' ? t.tTrial(l.daysLeft) : t.tExpired}`,
+    `${t.tMembers}: ${members}`);
 
-  push('', '== 自己診断 ==', ...checks.map((c) => `${MARK[c.status]} ${c.label}: ${c.detail}`));
+  push('', t.tChecks, ...checks.map((c) => `${MARK[c.status]} ${c.label}: ${c.detail}`));
 
-  push('', '== 容量 ==',
-    `DB: ${dbProviderOf(env.databaseUrl)}・地域 ${dbRegionOf(env.databaseUrl) ?? '-'}・${Math.round(Number(db.n) / 1024 / 1024)} MB`,
-    `ファイル: ${Math.round(stored / 1024 / 1024)} MB／上限 ${limits.totalBytes === null ? 'なし' : `${Math.round(limits.totalBytes / 1024 / 1024)} MB`}`);
-  push(`ファイルの状態: ${files.map((f) => `${f.status}=${f.n}`).join(' ') || '-'}`);
-  push(`未処理のイベント: ${inbox.pending}（うちエラー ${inbox.failed}）`);
+  push('', t.tCapacity,
+    t.tDb(dbProviderOf(env.databaseUrl), dbRegionOf(env.databaseUrl) ?? '-', Math.round(Number(db.n) / 1024 / 1024)),
+    t.tFiles(Math.round(stored / 1024 / 1024), limits.totalBytes === null ? '-' : `${Math.round(limits.totalBytes / 1024 / 1024)} MB`));
+  push(`${t.tFileStatus}: ${files.map((f) => `${f.status}=${f.n}`).join(' ') || '-'}`);
+  push(t.tInbox(inbox.pending, inbox.failed));
 
-  push('', '== チャンネル（ID・種類・ボット・件数・初回／毎日／毎週の最後の成功・最後のエラー） ==');
+  push('', t.tChannels);
   for (const c of channels) {
     push([
       c.channel_id,
-      c.is_private ? '非公開' : '公開',
-      c.deleted_at ? '削除' : c.hidden_at ? '非表示' : c.is_archived ? 'アーカイブ' : '',
-      c.bot_is_member ? 'ボットあり' : 'ボットなし',
-      `${c.messages} 件`,
-      `${iso(c.initial_done)}／${iso(c.daily_done)}／${iso(c.weekly_done)}`,
-      c.last_error ? `エラー ${redact(c.last_error, 200)}` : '',
+      c.is_private ? t.tPrivate : t.tPublic,
+      c.deleted_at ? t.tDeleted : c.hidden_at ? t.tHidden : c.is_archived ? t.tArchived : '',
+      c.bot_is_member ? t.tBot : t.tNoBot,
+      `${c.messages}`,
+      `${iso(c.initial_done)} / ${iso(c.daily_done)} / ${iso(c.weekly_done)}`,
+      c.last_error ? `${t.tError} ${redact(c.last_error, 200)}` : '',
     ].filter(Boolean).join(' | '));
   }
 
-  push('', `== 直近のエラー（${errors.length} 件） ==`);
+  push('', t.tRecentErrors(errors.length));
   for (const e of errors) {
     push(`${iso(e.at)} [${e.source}] ${e.message}`);
     if (e.detail) push(...e.detail.split('\n').slice(0, 4).map((x) => `    ${x}`));

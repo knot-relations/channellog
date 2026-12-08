@@ -15,7 +15,7 @@ export function envCronSecret(): string | null {
   const v = process.env.CRON_SECRET;
   if (!v) return null;
   if (v.length < MIN_SECRET_LENGTH) {
-    throw new Error(`CRON_SECRET が短すぎます（${MIN_SECRET_LENGTH} 文字以上にするか、消してください）`);
+    throw new Error(`CRON_SECRET が短すぎます（${MIN_SECRET_LENGTH} 文字以上にするか、消してください） / CRON_SECRET is too short (use at least ${MIN_SECRET_LENGTH} characters, or remove it)`);
   }
   return v;
 }

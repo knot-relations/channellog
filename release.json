@@ -2,6 +2,12 @@
   "schema": 1,
   "releases": [
     {
+      "version": "1.1.0",
+      "major": 1,
+      "date": "2026-12-08",
+      "notes": "英語に対応した（ブラウザの言語で自動。画面の下で切り替えられる）。日時をブラウザの時間帯で出すようにした。Slack へのお知らせの言語を管理画面で選べるようにした / Added English (chosen automatically from the browser language; can be switched at the bottom of the page). Dates and times are shown in the browser's time zone. The language of Slack notifications can be chosen on the Admin page"
+    },
+    {
       "version": "1.0.0",
       "major": 1,
       "date": "2026-12-07",

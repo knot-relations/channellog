@@ -390,13 +390,16 @@ describe('作り手の表示', () => {
   it('ログイン画面と管理画面に出す。リンクはアプリのアドレスを伝えない', () => {
     const credit = read('src/components/Credit.tsx');
     expect(credit).toContain('rel="noopener noreferrer"');
-    expect(credit).toContain('本製品は Slack の公式製品ではありません');
+    expect(credit).toContain('{t.credit.trademark}');
+    expect(read('src/lib/messages/ja.ts')).toContain('本製品は Slack の公式製品ではありません');
+    expect(read('src/lib/messages/en.ts')).toContain('This product is not an official Slack product');
     expect(read('src/app/login/page.tsx')).toContain('<Credit />');
     expect(read('src/app/(app)/admin/page.tsx')).toContain('<Credit />');
     expect(read('src/app/(app)/admin/support/page.tsx')).toContain('<Credit />');
   });
   it('購入と問い合わせは、HP の新しいアドレスへ', async () => {
     expect(read('src/lib/license.ts')).toContain("'https://www.knot-relations.com/channellog/buy'");
+    expect(read('src/lib/license.ts')).toContain("'https://www.knot-relations.com/en/channellog/buy'");
     expect(read('src/lib/support.ts')).toContain("'https://www.knot-relations.com/api/channellog/support'");
   });
 });
@@ -409,7 +412,7 @@ describe('お知らせの送り先', () => {
   });
   it('インストールの直後に、選んだチャンネルへ 1 通だけ知らせる（届かなくても設定は終える）', () => {
     const cb = read('src/app/api/setup/callback/route.ts');
-    expect(cb).toContain('await sendWelcome(data.incoming_webhook.url)');
+    expect(cb).toContain('await sendWelcome(data.incoming_webhook.url, notifyLang)');
     expect(cb).toMatch(/catch \{\s*\/\/ 送れなくても続ける/);
   });
 });

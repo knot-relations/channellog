@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { Fmt } from '@/lib/lang';
+import type { UiText } from '@/lib/messages';
 import type { MessagePage, ViewMessage } from '@/lib/viewTypes';
 import { dayKey, dayLabel } from './format';
 import { isCompact, MessageView } from './Message';
@@ -9,9 +11,11 @@ import { isCompact, MessageView } from './Message';
 // JavaScript が動かなくても、最初の 50 件と「さらに前へ」のリンクは読める。
 
 export function MessageList({
-  channelId, initial, highlightTs,
+  channelId, initial, highlightTs, t, fmt,
 }: {
   channelId: string;
+  t: UiText;
+  fmt: Fmt;
   initial: MessagePage;
   highlightTs?: string;
 }) {
@@ -87,27 +91,29 @@ export function MessageList({
       <div ref={topSentinel} />
       {hasBefore ? (
         <div className="msglist-edge">
-          {loading === 'before' ? '読み込み中…' : (
-            <a href={`/c/${channelId}?before=${messages[0]?.ts ?? ''}`}>さらに前を読む</a>
+          {loading === 'before' ? t.loading : (
+            <a href={`/c/${channelId}?before=${messages[0]?.ts ?? ''}`}>{t.loadEarlier}</a>
           )}
         </div>
       ) : (
-        <div className="msglist-edge msglist-start">これより前のメッセージはありません</div>
+        <div className="msglist-edge msglist-start">{t.channelStart}</div>
       )}
 
-      {messages.length === 0 && <p className="empty">まだメッセージがありません。</p>}
+      {messages.length === 0 && <p className="empty">{t.noMessages}</p>}
 
       {messages.map((m, i) => {
         const prev = messages[i - 1];
-        const newDay = !prev || dayKey(prev.postedAt) !== dayKey(m.postedAt);
+        const newDay = !prev || dayKey(prev.postedAt, fmt) !== dayKey(m.postedAt, fmt);
         return (
           <div key={m.ts}>
             {newDay && (
-              <div className="day-divider"><span>{dayLabel(m.postedAt)}</span></div>
+              <div className="day-divider"><span>{dayLabel(m.postedAt, fmt)}</span></div>
             )}
             <MessageView
               m={m}
               channelId={channelId}
+              t={t}
+              fmt={fmt}
               compact={!newDay && isCompact(prev, m)}
               highlight={m.ts === highlightTs}
             />
@@ -117,8 +123,8 @@ export function MessageList({
 
       {hasAfter && (
         <div className="msglist-edge">
-          {loading === 'after' ? '読み込み中…' : (
-            <a href={`/c/${channelId}?after=${messages[messages.length - 1]?.ts ?? ''}`}>さらに後を読む</a>
+          {loading === 'after' ? t.loading : (
+            <a href={`/c/${channelId}?after=${messages[messages.length - 1]?.ts ?? ''}`}>{t.loadLater}</a>
           )}
         </div>
       )}

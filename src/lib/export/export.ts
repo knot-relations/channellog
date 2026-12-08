@@ -4,6 +4,7 @@ import { sql } from '../db';
 import { parseMrkdwn } from '../render/mrkdwn';
 import { richTextFromBlocks } from '../render/richText';
 import { resolverFor } from '../view';
+import type { Messages } from '../messages';
 import { CSV_BOM, csvRow, jstDateTime, jstDay, plainText, tsDate, uniqueNames } from './format';
 import type { ZipEntry } from './zip';
 
@@ -65,19 +66,24 @@ async function* messagesOf(channelId: string, order: 'thread' | 'time'): AsyncGe
   }
 }
 
-export async function* exportEntries(viewerId: string, format: ExportFormat): AsyncGenerator<ZipEntry> {
+// CSV の見出しと日時は、書き出した人の言語と時間帯（t・tz）。流しながら作るので、リクエストの中で先に決めて渡す
+export async function* exportEntries(
+  viewerId: string, format: ExportFormat, opts: { t: Messages; tz: string },
+): AsyncGenerator<ZipEntry> {
   const channels = await channelsOf(viewerId);
   const names = uniqueNames(channels.map((c) => ({ id: c.channel_id, name: c.name })));
-  if (format === 'csv') yield* csvEntries(viewerId, channels, names);
+  if (format === 'csv') yield* csvEntries(viewerId, channels, names, opts);
   else yield* slackEntries(channels, names);
 }
 
 // ── CSV：チャンネルごとに 1 つ。スレッドの返信は親のすぐ後ろに並べる ──
-async function* csvEntries(viewerId: string, channels: Ch[], names: Map<string, string>): AsyncGenerator<ZipEntry> {
-  const { r, users } = await resolverFor(viewerId);
+async function* csvEntries(
+  viewerId: string, channels: Ch[], names: Map<string, string>, { t, tz }: { t: Messages; tz: string },
+): AsyncGenerator<ZipEntry> {
+  const { r, users } = await resolverFor(viewerId, t.view);
   const s = sql();
   for (const c of channels) {
-    const parts: string[] = [CSV_BOM, csvRow(['日時', '投稿者', '本文', '返信先（親の日時）', 'ファイル'])];
+    const parts: string[] = [CSV_BOM, csvRow(t.csv.headers)];
     for await (const rows of messagesOf(c.channel_id, 'thread')) {
       const fileIds = rows.flatMap((m) => (m.raw.files ?? []).map((f) => f.id)).filter((x): x is string => !!x);
       const fileRows = fileIds.length
@@ -85,11 +91,11 @@ async function* csvEntries(viewerId: string, channels: Ch[], names: Map<string, 
         : [];
       const fileNames = new Map(fileRows.map((f) => [f.file_id, f.title || f.name]));
       for (const m of rows) {
-        const who = (m.user_id ? users.get(m.user_id)?.label : undefined) ?? m.raw.bot_profile?.name ?? m.raw.username ?? m.user_id ?? '不明';
+        const who = (m.user_id ? users.get(m.user_id)?.label : undefined) ?? m.raw.bot_profile?.name ?? m.raw.username ?? m.user_id ?? t.view.unknown;
         const body = plainText(richTextFromBlocks(m.blocks, r) ?? parseMrkdwn(m.text, r));
         const isReply = !!m.thread_ts && m.thread_ts !== m.ts;
-        const files = (m.raw.files ?? []).map((f) => (f.id && fileNames.get(f.id)) || f.title || f.name || 'ファイル').join('\n');
-        parts.push(csvRow([jstDateTime(tsDate(m.ts)), who, body, isReply ? jstDateTime(tsDate(m.thread_ts!)) : '', files]));
+        const files = (m.raw.files ?? []).map((f) => (f.id && fileNames.get(f.id)) || f.title || f.name || t.view.file).join('\n');
+        parts.push(csvRow([jstDateTime(tsDate(m.ts), tz), who, body, isReply ? jstDateTime(tsDate(m.thread_ts!), tz) : '', files]));
       }
     }
     yield { name: `${names.get(c.channel_id)}.csv`, data: enc.encode(parts.join('')) };

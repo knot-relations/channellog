@@ -2,6 +2,8 @@ import { notFound } from 'next/navigation';
 import { MessageView } from '@/components/Message';
 import { MessageList } from '@/components/MessageList';
 import { requireViewer } from '@/lib/auth';
+import { getFmt, getT } from '@/lib/i18n';
+import { dayStartIn, fill } from '@/lib/lang';
 import { isTs } from '@/lib/ts';
 import { findMessage, getChannel, getMessagePage, getThread } from '@/lib/view';
 
@@ -22,6 +24,7 @@ export default async function ChannelPage({
   const viewer = await requireViewer();
   const { channelId } = await params;
   const sp = await searchParams;
+  const [t, fmt] = await Promise.all([getT(), getFmt()]);
   const channel = await getChannel(viewer.userId, channelId);
   if (!channel) notFound(); // 見えないチャンネルも 404（§6）
 
@@ -52,7 +55,7 @@ export default async function ChannelPage({
       listHighlight = threadTs;
     }
   } else if (sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date)) {
-    around = new Date(`${sp.date}T00:00:00+09:00`);
+    around = dayStartIn(sp.date, fmt.tz);
   }
 
   const page = await getMessagePage(viewer.userId, channelId, {
@@ -69,18 +72,18 @@ export default async function ChannelPage({
         <header className="channel-head">
           <div className="channel-title">
             <h1>{channel.isPrivate ? '🔒 ' : '# '}{channel.name}</h1>
-            {channel.isArchived && <span className="badge">アーカイブ済み</span>}
-            {channel.deleted && <span className="badge badge-warn">Slack で削除済み</span>}
+            {channel.isArchived && <span className="badge">{t.channel.archived}</span>}
+            {channel.deleted && <span className="badge badge-warn">{t.channel.deletedInSlack}</span>}
             {(channel.topic || channel.purpose) && (
               <p className="channel-topic">{channel.topic || channel.purpose}</p>
             )}
           </div>
           <form className="date-jump" action={`/c/${channelId}`}>
             <label>
-              <span className="visually-hidden">日付へ移動</span>
+              <span className="visually-hidden">{t.channel.jumpToDate}</span>
               <input type="date" name="date" defaultValue={sp.date} required />
             </label>
-            <button type="submit" className="button">移動</button>
+            <button type="submit" className="button">{t.channel.go}</button>
           </form>
         </header>
         <MessageList
@@ -88,22 +91,24 @@ export default async function ChannelPage({
           channelId={channelId}
           initial={page}
           highlightTs={listHighlight}
+          t={t.ui}
+          fmt={fmt}
         />
       </section>
 
       {thread && threadTs && (
-        <aside className="thread" aria-label="スレッド">
+        <aside className="thread" aria-label={t.channel.thread}>
           <header className="thread-head">
-            <h2>スレッド</h2>
+            <h2>{t.channel.thread}</h2>
             <span className="thread-chan">#{channel.name}</span>
-            <a className="thread-close" href={`/c/${channelId}?ts=${threadTs}`} aria-label="スレッドを閉じる">×</a>
+            <a className="thread-close" href={`/c/${channelId}?ts=${threadTs}`} aria-label={t.channel.closeThread}>×</a>
           </header>
           <div className="thread-body">
             {thread.map((m, i) => (
               <div key={m.ts}>
-                <MessageView m={m} channelId={channelId} inThread highlight={m.ts === highlightTs && i > 0} />
+                <MessageView m={m} channelId={channelId} t={t.ui} fmt={fmt} inThread highlight={m.ts === highlightTs && i > 0} />
                 {i === 0 && thread.length > 1 && (
-                  <div className="thread-count">{thread.length - 1} 件の返信</div>
+                  <div className="thread-count">{thread.length === 2 ? t.ui.replies1 : fill(t.ui.repliesN, { n: thread.length - 1 })}</div>
                 )}
               </div>
             ))}

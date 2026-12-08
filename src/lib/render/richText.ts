@@ -50,7 +50,7 @@ function inlineEls(els: El[] | undefined, r: Resolver): Inline[] {
         break;
       }
       case 'usergroup':
-        out.push({ t: 'special', v: '@グループ' });
+        out.push({ t: 'special', v: r.group ?? '@group' });
         break;
       case 'broadcast':
         out.push({ t: 'special', v: `@${el.range}` });

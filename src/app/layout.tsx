@@ -1,4 +1,8 @@
 import type { Metadata, Viewport } from 'next';
+import { cookies } from 'next/headers';
+import { TimeZoneCookie } from '@/components/TimeZoneCookie';
+import { getLang } from '@/lib/i18n';
+import { isTimeZone, TZ_COOKIE } from '@/lib/lang';
 import { PRODUCT_NAME } from '@/lib/product';
 import './globals.css';
 
@@ -16,10 +20,14 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const tz = (await cookies()).get(TZ_COOKIE)?.value;
   return (
-    <html lang="ja">
-      <body>{children}</body>
+    <html lang={await getLang()}>
+      <body>
+        {children}
+        <TimeZoneCookie current={isTimeZone(tz) ? tz : null} />
+      </body>
     </html>
   );
 }

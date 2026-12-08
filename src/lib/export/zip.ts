@@ -58,7 +58,7 @@ export function zipStream(entries: AsyncIterable<ZipEntry>): ReadableStream<Uint
           const method = useDeflate ? 8 : 0;
           const { time, date } = dosTime(e.mtime ?? new Date());
           if (offset + 30 + name.length + body.length > MAX32 || e.data.length > MAX32) {
-            throw new Error('書き出しが 4 GB を超えました');
+            throw new Error('書き出しが 4 GB を超えました / The export exceeded 4 GB');
           }
           const h = new DataView(new ArrayBuffer(30));
           h.setUint32(0, 0x04034b50, true);
@@ -102,7 +102,7 @@ export function zipStream(entries: AsyncIterable<ZipEntry>): ReadableStream<Uint
           controller.enqueue(c.name);
           cdSize += 46 + c.name.length;
         }
-        if (cdStart + cdSize > MAX32) throw new Error('書き出しが 4 GB を超えました');
+        if (cdStart + cdSize > MAX32) throw new Error('書き出しが 4 GB を超えました / The export exceeded 4 GB');
         const many = central.length > 0xffff;
         if (many) {
           const z = new DataView(new ArrayBuffer(56 + 20));

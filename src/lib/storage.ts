@@ -9,7 +9,7 @@ import { isAllowedPath } from './storagePaths';
 // Blob の URL は画面に出さない。
 
 export async function uploadObject(path: string, data: ArrayBuffer, contentType: string): Promise<void> {
-  if (!isAllowedPath(path)) throw new Error('ファイル置き場に使えないパスです');
+  if (!isAllowedPath(path)) throw new Error('ファイル置き場に使えないパスです / This path can\'t be used for file storage');
   await put(path, data, {
     access: 'private',
     addRandomSuffix: false,
@@ -25,7 +25,7 @@ export async function uploadStream(
   contentType: string,
   abortSignal?: AbortSignal,
 ): Promise<void> {
-  if (!isAllowedPath(path)) throw new Error('ファイル置き場に使えないパスです');
+  if (!isAllowedPath(path)) throw new Error('ファイル置き場に使えないパスです / This path can\'t be used for file storage');
   await put(path, stream, {
     access: 'private',
     addRandomSuffix: false,
@@ -56,7 +56,7 @@ export async function openObject(path: string): Promise<StoredObject | null> {
 }
 
 export async function deleteObject(path: string): Promise<void> {
-  if (!isAllowedPath(path)) throw new Error('ファイル置き場に使えないパスです');
+  if (!isAllowedPath(path)) throw new Error('ファイル置き場に使えないパスです / This path can\'t be used for file storage');
   await del(path);
 }
 

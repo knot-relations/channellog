@@ -5,6 +5,9 @@
 // 「配布（Public Distribution）」は有効にしない＝社内アプリのまま（読み取りの制限を受けないため・§1）。
 // 書き込みの権限は持たない（Slack に書き込まない）。通知だけは incoming-webhook（インストール時に選んだ 1 チャンネルだけ）。
 
+import type { Lang } from '../lang';
+import { messages } from '../messages';
+
 export const BOT_SCOPES = [
   // 読み取り
   'channels:read',
@@ -54,11 +57,11 @@ export function installRedirectUrl(appUrl: string) {
   return `${appUrl}/api/setup/callback`;
 }
 
-export function buildManifest(appUrl: string) {
+export function buildManifest(appUrl: string, lang: Lang = 'ja') {
   return {
     display_information: {
       name: 'ChannelLog',
-      description: '過去のメッセージとファイルを保存します（読み取り専用）',
+      description: messages[lang].manifestDescription,
       background_color: '#1f3a3d',
     },
     features: {

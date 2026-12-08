@@ -15,7 +15,7 @@ export async function syncWorkspace() {
   }>('team.info');
   const auth = await slackCall<{ ok: boolean; user_id: string; team_id: string }>('auth.test');
   if (auth.team_id !== (await requireSlack()).teamId) {
-    throw new Error(`ボットのトークンが別のワークスペース（${auth.team_id}）のものです`);
+    throw new Error(`ボットのトークンが別のワークスペース（${auth.team_id}）のものです / The bot token is for a different workspace (${auth.team_id})`);
   }
   await sql()`
     insert into workspace (id, team_id, name, domain, icon_url, bot_user_id, updated_at)

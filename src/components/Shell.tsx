@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 // スマホではサイドバーを引き出し式にする（docs/spec.md §8）。
 // 画面が広ければ常に出ているので、JavaScript が無くても困らない。
 
-export function Shell({ sidebar, children }: { sidebar: ReactNode; children: ReactNode }) {
+export function Shell({ sidebar, children, labels }: { sidebar: ReactNode; children: ReactNode; labels: { open: string; close: string } }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const params = useSearchParams();
@@ -17,7 +17,7 @@ export function Shell({ sidebar, children }: { sidebar: ReactNode; children: Rea
       <button
         type="button"
         className="menu-button"
-        aria-label={open ? 'メニューを閉じる' : 'メニューを開く'}
+        aria-label={open ? labels.close : labels.open}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >

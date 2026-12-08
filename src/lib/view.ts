@@ -1,6 +1,8 @@
 import 'server-only';
 import { cache } from 'react';
 import { visibleChannelIds } from './access';
+import { getT } from './i18n';
+import type { Messages } from './messages';
 import { sql } from './db';
 import { type Resolver } from './render/ast';
 import { makeEmojiResolver } from './render/emojiData';
@@ -35,7 +37,8 @@ const directory = cache(async () => {
 });
 
 // 書き出し（src/lib/export/export.ts）でも使う
-export async function resolverFor(viewerId: string): Promise<{ r: Resolver; users: Map<string, UserRow> }> {
+// t … 見る人の言語の呼び名（非公開チャンネル・@グループ）
+export async function resolverFor(viewerId: string, t: Messages['view']): Promise<{ r: Resolver; users: Map<string, UserRow> }> {
   const dir = await directory();
   const visible = new Set(await visibleChannelIds(viewerId));
   const emoji = makeEmojiResolver(dir.emoji);
@@ -47,9 +50,10 @@ export async function resolverFor(viewerId: string): Promise<{ r: Resolver; user
       channel: (id) => {
         const name = dir.channels.get(id);
         if (!name) return null;
-        return visible.has(id) ? { name, visible: true } : { name: '非公開チャンネル', visible: false };
+        return visible.has(id) ? { name, visible: true } : { name: t.privateChannel, visible: false };
       },
       emoji,
+      group: t.group,
     },
   };
 }
@@ -98,7 +102,8 @@ const IMAGE = /^image\/(png|jpe?g|gif|webp)$/;
 
 async function toView(rows: MessageRow[], viewerId: string): Promise<ViewMessage[]> {
   if (rows.length === 0) return [];
-  const { r, users } = await resolverFor(viewerId);
+  const tv = (await getT()).view;
+  const { r, users } = await resolverFor(viewerId, tv);
   const s = sql();
   const fileIds = rows.flatMap((m) => (m.raw.files ?? []).map((f) => f.id)).filter(Boolean);
   const fileRows = fileIds.length
@@ -113,13 +118,13 @@ async function toView(rows: MessageRow[], viewerId: string): Promise<ViewMessage
 
   return rows.map((m): ViewMessage => {
     const u = m.user_id ? users.get(m.user_id) : undefined;
-    const name = u?.label ?? m.raw.bot_profile?.name ?? m.raw.username ?? m.user_id ?? '不明';
+    const name = u?.label ?? m.raw.bot_profile?.name ?? m.raw.username ?? m.user_id ?? tv.unknown;
     const blocks = richTextFromBlocks(m.blocks, r) ?? parseMrkdwn(m.text, r);
     const viewFiles: ViewFile[] = (m.raw.files ?? []).map((f) => {
       const row = files.get(f.id);
       return {
         id: f.id,
-        name: row?.title || row?.name || f.title || f.name || 'ファイル',
+        name: row?.title || row?.name || f.title || f.name || tv.file,
         isImage: IMAGE.test(row?.mimetype ?? f.mimetype ?? ''),
         status: row?.status ?? 'pending',
         size: row?.size ?? f.size ?? null,

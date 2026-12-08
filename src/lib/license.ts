@@ -2,6 +2,7 @@ import 'server-only';
 import { sql } from './db';
 import { SEAT_GRACE_DAYS, checkLicenseKey, ingestionAllowed, licenseStateOf, seatCheckOf, type KeyCheck, type LicenseState, type SeatCheck } from './licenseKey';
 import { env } from './env';
+import type { Lang } from './lang';
 import { getSettings, setSettings } from './settings';
 
 // ライセンスの状態（docs/product-spec.md §9-1・§9-2）。決まりは licenseKey.ts。
@@ -12,10 +13,11 @@ import { getSettings, setSettings } from './settings';
  * 支払いが済むと、購入ページがこのアプリの管理画面を ?license_key=… 付きで開き、キーの欄が埋まる
  */
 export const PURCHASE_PAGE = 'https://www.knot-relations.com/channellog/buy';
+export const PURCHASE_PAGE_EN = 'https://www.knot-relations.com/en/channellog/buy';
 
 // upgradeFrom … 上の段階に切り替えるとき、今のキー。購入ページが署名を確かめて差額で売る（キーはこのワークスペースにしか使えない）
-export function purchaseUrl(teamId: string, members: number, teamName?: string | null, upgradeFrom?: string): string {
-  const u = new URL(PURCHASE_PAGE);
+export function purchaseUrl(lang: Lang, teamId: string, members: number, teamName?: string | null, upgradeFrom?: string): string {
+  const u = new URL(lang === 'en' ? PURCHASE_PAGE_EN : PURCHASE_PAGE);
   if (upgradeFrom) u.searchParams.set('upgrade', upgradeFrom);
   u.searchParams.set('team', teamId);
   const name = (teamName ?? '').trim().slice(0, 80);

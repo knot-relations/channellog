@@ -36,7 +36,7 @@ function angle(inner: string, r: Resolver): Inline {
   }
   if (target.startsWith('!')) {
     const word = target.slice(1).split('^')[0];
-    if (word.startsWith('subteam')) return { t: 'special', v: label ? unescapeSlack(label) : '@グループ' };
+    if (word.startsWith('subteam')) return { t: 'special', v: label ? unescapeSlack(label) : r.group ?? '@group' };
     if (word.startsWith('date')) return { t: 'text', v: label ? unescapeSlack(label) : '' };
     return { t: 'special', v: `@${word}` };
   }

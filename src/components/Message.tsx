@@ -1,3 +1,5 @@
+import { fill, type Fmt } from '@/lib/lang';
+import type { UiText } from '@/lib/messages';
 import type { ViewMessage } from '@/lib/viewTypes';
 import { bytesLabel, dateTimeLabel, timeLabel } from './format';
 import { EmojiView, Rich } from './Rich';
@@ -17,9 +19,9 @@ function Avatar({ src, name, small = false }: { src: string | null; name: string
 }
 
 export function MessageView({
-  m, channelId, compact = false, highlight = false, inThread = false,
+  m, channelId, t, fmt, compact = false, highlight = false, inThread = false,
 }: {
-  m: ViewMessage; channelId: string; compact?: boolean; highlight?: boolean; inThread?: boolean;
+  m: ViewMessage; channelId: string; t: UiText; fmt: Fmt; compact?: boolean; highlight?: boolean; inThread?: boolean;
 }) {
   const link = `/c/${channelId}?ts=${m.ts}`;
   const system = m.subtype && SYSTEM_SUBTYPES.has(m.subtype);
@@ -30,24 +32,24 @@ export function MessageView({
     >
       <div className="msg-gutter">
         {compact
-          ? <a className="msg-time-hover" href={link} title={dateTimeLabel(m.postedAt)}>{timeLabel(m.postedAt)}</a>
+          ? <a className="msg-time-hover" href={link} title={dateTimeLabel(m.postedAt, fmt)}>{timeLabel(m.postedAt, fmt)}</a>
           : <Avatar src={m.user.avatar} name={m.user.name} />}
       </div>
       <div className="msg-body">
         {!compact && (
           <header className="msg-head">
             <span className="msg-name">{m.user.name}</span>
-            {m.user.isBot && <span className="badge">アプリ</span>}
-            <a className="msg-time" href={link} title={dateTimeLabel(m.postedAt)}>{timeLabel(m.postedAt)}</a>
+            {m.user.isBot && <span className="badge">{t.appBadge}</span>}
+            <a className="msg-time" href={link} title={dateTimeLabel(m.postedAt, fmt)}>{timeLabel(m.postedAt, fmt)}</a>
           </header>
         )}
         {m.broadcast && !inThread && m.threadTs && (
           <div className="msg-broadcast">
-            <a href={`/c/${channelId}?thread=${m.threadTs}`}>スレッドへの返信</a>（チャンネルにも投稿）
+            <a href={`/c/${channelId}?thread=${m.threadTs}`}>{t.threadReply}</a>{t.alsoSentToChannel}
           </div>
         )}
         <Rich blocks={m.blocks} />
-        {m.edited && <span className="msg-edited">（編集済み）</span>}
+        {m.edited && <span className="msg-edited">{t.edited}</span>}
 
         {m.attachments.length > 0 && (
           <div className="attachments">
@@ -75,13 +77,13 @@ export function MessageView({
               }
               const note = {
                 stored: bytesLabel(f.size),
-                pending: '保存待ち',
-                failed: '保存待ち（再試行中）',
-                too_large: '大きすぎて保存していません',
-                skipped: '容量の上限のため保存していません',
-                external: '外部サービスのファイル',
-                hidden: 'アーカイブ前に見えなくなっていました',
-                deleted: 'Slack で削除されました',
+                pending: t.filePending,
+                failed: t.fileFailed,
+                too_large: t.fileTooLarge,
+                skipped: t.fileSkipped,
+                external: t.fileExternal,
+                hidden: t.fileHidden,
+                deleted: t.fileDeleted,
               }[f.status] ?? f.status;
               return (
                 <div key={f.id} className="file-card">
@@ -90,7 +92,7 @@ export function MessageView({
                     <span className="file-name">{f.name}</span>
                     <span className="file-note">{note}</span>
                   </span>
-                  {f.status === 'stored' && <a className="button" href={`/api/files/${f.id}?download`}>ダウンロード</a>}
+                  {f.status === 'stored' && <a className="button" href={`/api/files/${f.id}?download`}>{t.download}</a>}
                 </div>
               );
             })}
@@ -102,12 +104,13 @@ export function MessageView({
             {m.reactions.map((r, i) => (
               // 押した人の名前は、カーソルを合わせる（スマホではタップする）と吹き出しで出る。
               // button にしているのはタップとキーボードで開けるようにするため（押しても何も変えない）
-              <button key={i} type="button" className="reaction" aria-label={`:${r.emoji.name}: ${r.count} 人（${r.users.join('、')}）`}>
+              <button key={i} type="button" className="reaction" aria-label={fill(t.reactionAria, { emoji: r.emoji.name, n: r.count, users: r.users.join(t.listSep) })}>
                 <EmojiView e={r.emoji} /> <span className="reaction-count">{r.count}</span>
                 <span className="reaction-who" role="tooltip">
                   <span className="reaction-who-emoji"><EmojiView e={r.emoji} /></span>
-                  {r.users.join('、')} が :{r.emoji.name}: でリアクション
-                  {r.count > r.users.length && `（ほか ${r.count - r.users.length} 人）`}
+                  {fill(t.reactedWith, { users: r.users.join(t.listSep), emoji: r.emoji.name })}
+                  {r.count - r.users.length === 1 && t.reactedOther1}
+                  {r.count - r.users.length > 1 && fill(t.reactedOthers, { n: r.count - r.users.length })}
                 </span>
               </button>
             ))}
@@ -119,8 +122,8 @@ export function MessageView({
             <span className="replies-avatars">
               {m.replyUsers.map((u, i) => <Avatar key={i} src={u.avatar} name={u.name} small />)}
             </span>
-            <span className="replies-count">{m.replyCount} 件の返信</span>
-            {m.lastReplyAt && <span className="replies-last">最終返信 {dateTimeLabel(m.lastReplyAt)}</span>}
+            <span className="replies-count">{m.replyCount === 1 ? t.replies1 : fill(t.repliesN, { n: m.replyCount })}</span>
+            {m.lastReplyAt && <span className="replies-last">{fill(t.lastReply, { at: dateTimeLabel(m.lastReplyAt, fmt) })}</span>}
           </a>
         )}
       </div>

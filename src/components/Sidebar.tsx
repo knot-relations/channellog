@@ -2,6 +2,8 @@
 
 import { usePathname, useSearchParams } from 'next/navigation';
 import type { Viewer } from '@/lib/auth';
+import { fill, langSwitchHref, type Lang } from '@/lib/lang';
+import type { UiText } from '@/lib/messages';
 import { PRODUCT_NAME } from '@/lib/product';
 import type { ViewChannel } from '@/lib/viewTypes';
 
@@ -20,8 +22,11 @@ function ChannelLink({ c, current }: { c: ViewChannel; current?: string }) {
 }
 
 export function Sidebar({
-  workspaceName, workspaceUrl, channels, viewer,
+  workspaceName, workspaceUrl, channels, viewer, t, lang, switchTo,
 }: {
+  t: UiText;
+  lang: Lang;
+  switchTo: string;
   workspaceName: string;
   workspaceUrl: string | null;
   channels: ViewChannel[];
@@ -35,11 +40,11 @@ export function Sidebar({
   const archived = channels.filter((c) => c.isArchived && !c.deleted);
   const deleted = channels.filter((c) => c.deleted);
   return (
-    <nav className="sidebar-inner" aria-label="チャンネル">
+    <nav className="sidebar-inner" aria-label={t.channelsNav}>
       <div className="ws">
         {workspaceUrl ? (
-          <a href={workspaceUrl} className="ws-name" target="_blank" rel="noopener noreferrer" title="Slack で開く">
-            {workspaceName}<span className="ws-ext" aria-label="（Slack で開く）">↗</span>
+          <a href={workspaceUrl} className="ws-name" target="_blank" rel="noopener noreferrer" title={t.openInSlack}>
+            {workspaceName}<span className="ws-ext" aria-label={t.openInSlackAria}>↗</span>
           </a>
         ) : (
           <a href="/" className="ws-name">{workspaceName}</a>
@@ -47,32 +52,34 @@ export function Sidebar({
         <div className="ws-sub">{PRODUCT_NAME}</div>
       </div>
       <form action="/search" className="search-form" role="search">
-        <input type="search" name="q" defaultValue={query} key={query} placeholder="検索（in:#ch from:@人 on:2026-01-31）" aria-label="検索" />
+        <input type="search" name="q" defaultValue={query} key={query} placeholder={t.searchPlaceholder} aria-label={t.search} />
       </form>
 
       <div className="chan-section">
-        <div className="chan-heading">チャンネル</div>
+        <div className="chan-heading">{t.channels}</div>
         <ul>{active.map((c) => <ChannelLink key={c.id} c={c} current={current} />)}</ul>
       </div>
       {archived.length > 0 && (
         <details className="chan-section" open={archived.some((c) => c.id === current)}>
-          <summary className="chan-heading">アーカイブ済み（{archived.length}）</summary>
+          <summary className="chan-heading">{fill(t.archivedN, { n: archived.length })}</summary>
           <ul>{archived.map((c) => <ChannelLink key={c.id} c={c} current={current} />)}</ul>
         </details>
       )}
       {deleted.length > 0 && (
         <details className="chan-section" open={deleted.some((c) => c.id === current)}>
-          <summary className="chan-heading">Slack で削除済み（{deleted.length}）</summary>
+          <summary className="chan-heading">{fill(t.deletedInSlackN, { n: deleted.length })}</summary>
           <ul>{deleted.map((c) => <ChannelLink key={c.id} c={c} current={current} />)}</ul>
         </details>
       )}
 
       <div className="me">
         <span className="me-name">{viewer.name}</span>
-        {viewer.isAdmin && <a href="/admin" className="me-link">管理</a>}
+        {viewer.isAdmin && <a href="/admin" className="me-link">{t.admin}</a>}
         <form action="/api/auth/logout" method="post">
-          <button type="submit" className="link-button">ログアウト</button>
+          <button type="submit" className="link-button">{t.signOut}</button>
         </form>
+        <a href={langSwitchHref(lang === 'ja' ? 'en' : 'ja', params.toString() ? `${pathname}?${params}` : pathname)} className="me-link"
+          lang={lang === 'ja' ? 'en' : 'ja'}>{switchTo}</a>
       </div>
     </nav>
   );

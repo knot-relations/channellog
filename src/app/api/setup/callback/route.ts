@@ -6,6 +6,9 @@ import { isSetupOpen } from '@/lib/setup';
 import { getSettings, setSettings, setupStateOf } from '@/lib/settings';
 import { PRODUCT_NAME } from '@/lib/product';
 import { installRedirectUrl } from '@/lib/slack/manifest';
+import { getLang } from '@/lib/i18n';
+import { messages } from '@/lib/messages';
+import { isLang, type Lang } from '@/lib/lang';
 
 // Slack の承認画面からの戻り先（docs/product-spec.md §5-1 の 5）。
 // ボットのトークン・ワークスペースの ID・通知の Webhook URL を受け取って DB に入れ、設定を終える。
@@ -63,6 +66,8 @@ export async function GET(req: Request) {
   if (data.is_enterprise_install) return fail('install_enterprise');
   if (settings.slack_app_id && data.app_id && data.app_id !== settings.slack_app_id) return fail('install_token');
 
+  // Slack への通知は、インストールした人の画面の言語から始める（管理画面で変えられる）
+  const notifyLang: Lang = isLang(settings.notify_lang) ? settings.notify_lang : await getLang();
   await setSettings({
     slack_bot_token: data.access_token,
     slack_team_id: data.team.id,
@@ -71,11 +76,12 @@ export async function GET(req: Request) {
     alert_channel: data.incoming_webhook?.channel?.slice(0, 100),
     alert_channel_id: /^[CG][A-Z0-9]{2,20}$/.test(data.incoming_webhook?.channel_id ?? '') ? data.incoming_webhook!.channel_id : undefined,
     setup_completed_at: new Date().toISOString(),
+    notify_lang: notifyLang,
   });
 
   // 選んだチャンネルに、何のためのチャンネルかを 1 通だけ知らせる（届くことの確かめにもなる）。
   // 届かなくても設定は終える（管理画面の自己診断で分かる）
-  if (data.incoming_webhook?.url) await sendWelcome(data.incoming_webhook.url);
+  if (data.incoming_webhook?.url) await sendWelcome(data.incoming_webhook.url, notifyLang);
 
   // 初回の取り込みを始めておく（時間内に終わらなければ、自分で続きを呼ぶ・src/lib/cron.ts）
   scheduleContinue(1, 'initial');
@@ -83,18 +89,9 @@ export async function GET(req: Request) {
   return NextResponse.redirect(`${env.appUrl}/login?setup=done`, 302);
 }
 
-async function sendWelcome(webhookUrl: string) {
+async function sendWelcome(webhookUrl: string, lang: Lang) {
   // 後半は、管理者がそのままメンバーに転送できる形にする（引用の部分）
-  const text = [
-    `:wave: *${PRODUCT_NAME} のお知らせは、このチャンネルに届きます*`,
-    '取り込みが止まったときや、容量の上限で保存できなくなった場合に通知されます。',
-    '',
-    `> *${PRODUCT_NAME} で Slack の過去ログを読めます*`,
-    `> ${env.appUrl}`,
-    '> Slack のアカウントでログインしてください。',
-    `> 非公開チャンネルは、${PRODUCT_NAME} を追加したチャンネルだけが保存されます。`,
-    `> 追加するには、そのチャンネルを開き、メッセージの欄に \`/invite @${PRODUCT_NAME}\` と入力して送信してください（チャンネルのメンバーなら誰でも追加できます）。`,
-  ].join('\n');
+  const text = messages[lang].welcome(PRODUCT_NAME, env.appUrl).join('\n');
   try {
     await fetch(webhookUrl, {
       method: 'POST',

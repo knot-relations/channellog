@@ -2,6 +2,7 @@ import { getViewer } from '@/lib/auth';
 import { exportEntries, type ExportFormat } from '@/lib/export/export';
 import { jstDay } from '@/lib/export/format';
 import { zipStream } from '@/lib/export/zip';
+import { getFmt, getT } from '@/lib/i18n';
 
 // メッセージの書き出し（docs/product-spec.md §10-1）。管理者だけ。
 // 中身は exportEntries が**その人の見られるチャンネルだけ**に絞る（管理者にも閲覧の特権は無い・spec §6）。
@@ -19,7 +20,8 @@ export async function GET(req: Request) {
   const format: ExportFormat = f;
 
   const filename = `channellog-${jstDay(new Date())}-${format === 'csv' ? 'csv' : 'slack'}.zip`;
-  return new Response(zipStream(exportEntries(viewer.userId, format)), {
+  const [t, fmt] = await Promise.all([getT(), getFmt()]);
+  return new Response(zipStream(exportEntries(viewer.userId, format, { t, tz: fmt.tz })), {
     headers: {
       'content-type': 'application/zip',
       'content-disposition': `attachment; filename="${filename}"`,

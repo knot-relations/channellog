@@ -40,10 +40,10 @@ export function tsDate(ts: string): Date {
   return new Date(Math.floor(Number(ts) * 1000));
 }
 
-// 日本時間の「2026/12/05 11:25:03」
-export function jstDateTime(d: Date): string {
+// 日本時間（tz を渡せばその時間帯）の「2026/12/05 11:25:03」
+export function jstDateTime(d: Date, tz: string = TZ): string {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-    timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
   }).formatToParts(d).map((x) => [x.type, x.value]));
   return `${p.year}/${p.month}/${p.day} ${p.hour}:${p.minute}:${p.second}`;

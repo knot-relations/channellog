@@ -13,14 +13,17 @@ export function validSupportEmail(v: string): boolean {
   return v.length <= SUPPORT_LIMITS.email && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(v);
 }
 
+// 断った理由。文言は画面の言語で出す（messages の support.errors）
+export type SupportError = 'email' | 'message' | 'team' | 'send';
+
 export async function sendSupportRequest(input: { email: string; message: string; diagnostics: string }):
-  Promise<{ ok: true } | { ok: false; error: string }> {
+  Promise<{ ok: true } | { ok: false; error: SupportError }> {
   const email = input.email.trim();
   const message = input.message.trim();
-  if (!validSupportEmail(email)) return { ok: false, error: 'メールアドレスの形を確かめてください。' };
-  if (!message) return { ok: false, error: '困っていることを書いてください。' };
+  if (!validSupportEmail(email)) return { ok: false, error: 'email' };
+  if (!message) return { ok: false, error: 'message' };
   const team = (await getSettings()).slack_team_id;
-  if (!team) return { ok: false, error: 'Slack とつなぐ前は送れません。' };
+  if (!team) return { ok: false, error: 'team' };
   try {
     const res = await fetch(SUPPORT_ENDPOINT, {
       method: 'POST',
@@ -38,6 +41,6 @@ export async function sendSupportRequest(input: { email: string; message: string
     return { ok: true };
   } catch (e) {
     await recordError('support', e);
-    return { ok: false, error: '送れませんでした。時間を置いてもう一度お試しください。' };
+    return { ok: false, error: 'send' };
   }
 }

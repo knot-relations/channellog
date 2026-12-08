@@ -6,6 +6,7 @@ import { isSetupOpen } from '@/lib/setup';
 import { looksLikeConfigRefreshToken, looksLikeConfigToken, parseManualApp } from '@/lib/setupAuth';
 import { setSettings, setupState } from '@/lib/settings';
 import { buildManifest } from '@/lib/slack/manifest';
+import { getLang } from '@/lib/i18n';
 
 // 設定の案内画面の操作（docs/product-spec.md §5）。
 // Server Action は画面を通さずにも呼べるので、どれも最初に「設定の途中か」「開けておく期間の中か」を確かめ直す。
@@ -43,7 +44,7 @@ export async function createAppAction(form: FormData) {
         authorization: `Bearer ${token}`,
         'content-type': 'application/x-www-form-urlencoded',
       },
-      body: new URLSearchParams({ manifest: JSON.stringify(buildManifest(env.appUrl)) }),
+      body: new URLSearchParams({ manifest: JSON.stringify(buildManifest(env.appUrl, await getLang())) }),
       cache: 'no-store',
     });
     data = await res.json();

@@ -3,7 +3,7 @@ import { APP_MAJOR } from './licenseKey';
 import { UPDATE_WORKFLOW_PATH, UPDATE_WORKFLOW_YML } from './updateWorkflow';
 import { APP_VERSION } from './version';
 
-// 自動の更新の様子（docs/product-spec.md §8-2）。更新そのものはお客さんのリポジトリの GitHub Actions が行う。
+// 自動の更新の様子（docs/product-spec.md §8-1）。更新そのものはお客さんのリポジトリの GitHub Actions が行う。
 // アプリは配布用の公開リポジトリの release.json を読むだけ（当方には何も送らない）。
 
 const RELEASE_JSON_URL = 'https://raw.githubusercontent.com/knot-relations/channellog/main/release.json';
